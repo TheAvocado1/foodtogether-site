@@ -797,7 +797,7 @@
   function signInView() {
     return '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>Hub login</h1>' +
       '<p>For hub coordinators. Enter the email address we have for your hub, and we\'ll email you a link to your hub\'s page. There\'s no password: the link keeps you signed in on that device for 30 days.</p>' +
-      '<p>Your hub page has this week\'s orders, the packing list, your extra crates and the box contents.</p></div>' +
+      '<p>Your hub page has this week\'s orders, the packing list, your extra crates, the box contents and your members, and a way to contact us.</p></div>' +
       '<form class="formcol" id="admin-form" novalidate>' + (adminNote ? '<p class="breaknote">' + esc(adminNote) + '</p>' : '') +
         '<div class="field"><label for="a-email">Your hub email</label><input id="a-email" type="email" autocomplete="email"></div>' +
         '<p class="form-error" id="a-err" hidden></p><div><button class="btn go" type="submit" id="a-go">Email me a sign-in link</button></div>' +
@@ -806,7 +806,8 @@
   views.admin = function () {
     if (!adminToken() || !ADMIN) return adminToken() ? loadingView('your hub') : signInView();
     var d = ADMIN.data, h = d.hub;
-    var tabs = (h.members ? [['week', 'This week']] : []).concat([['pack', 'Packing list']], d.extras ? [['extras', 'Extras']] : [], [['contents', 'Contents']]);
+    var tabs = (h.members ? [['week', 'This week']] : []).concat([['pack', 'Packing list']], d.extras ? [['extras', 'Extras']] : [], [['contents', 'Contents']],
+      d.members ? [['members', 'Members']] : [], [['contact', 'Contact us']]);
     if (!tabs.some(function (t) { return t[0] === adminTab; })) adminTab = tabs[0][0];
     var pick = d.hubs.length > 1 ? '<div class="field" style="min-width:min(100%,260px)"><label for="a-hub">Hub</label><select id="a-hub">' +
       d.hubs.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === h.id ? ' selected' : '') + '>' + esc(x.name + (x.name !== x.code ? ' (' + x.code + ')' : '')) + '</option>'; }).join('') + '</select></div>' : '';
@@ -823,7 +824,9 @@
       if (!w) return '<p>Ordering times aren\'t set for this hub yet. Email info@foodtogether.co.nz.</p>';
       var paid = w.orders.filter(function (o) { return o.paid; }), paidMoney = 0, totals = {};
       paid.forEach(function (o) { paidMoney += o.amount; for (var k in o.boxes) totals[k] = (totals[k] || 0) + o.boxes[k]; });
-      return '<p class="summary"><b>' + w.orders.length + '</b> order' + (w.orders.length === 1 ? '' : 's') + '. <b>' + paid.length + '</b> paid (' + money(paidMoney) + '), <b>' + (w.orders.length - paid.length) + '</b> waiting on payment. Orders ' + (w.open ? 'close' : 'closed') + ' ' + esc(w.closes) + '.</p>' +
+      var when = 'Orders ' + (w.open ? 'close' : 'closed') + ' ' + esc(w.closes) + '.';
+      return (w.orders.length ? '<p class="summary"><b>' + w.orders.length + '</b> order' + (w.orders.length === 1 ? '' : 's') + '. <b>' + paid.length + '</b> paid (' + money(paidMoney) + '), <b>' + (w.orders.length - paid.length) + '</b> waiting on payment. ' + when + '</p>'
+          : '<p class="summary">No orders yet. ' + when + ' They show here as they come in.</p>') +
         (w.orders.length ? '<div class="tablewrap"><table class="ui"><thead><tr><th>Name</th><th>Payment</th><th>Boxes</th><th>Reference</th><th class="r">Amount</th><th>Phone</th></tr></thead><tbody>' +
           w.orders.map(function (o) { return '<tr><td>' + esc(o.name) + '</td><td>' + (o.paid ? '<span class="paid">Paid</span>' : '<span class="unpaid">Not yet</span>') + '</td><td>' + boxesText(o.boxes) + '</td><td>' + esc(o.reference) + '</td><td class="r">' + money(o.amount) + '</td><td>' + esc(o.phone) + '</td></tr>'; }).join('') +
           '</tbody><tfoot><tr><td colspan="2">Paid boxes</td><td>' + (boxesText(totals) || '—') + '</td><td></td><td class="r">' + money(paidMoney) + '</td><td></td></tr></tfoot></table></div>' : '') +
@@ -845,6 +848,27 @@
         return '<div><h3>' + esc(boxName(s.bundle)) + '</h3><ul style="margin:6px 0 0;padding-left:20px">' + s.products.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>'; }).join('') +
         '<p class="note">The same contents are on the hub\'s public page and order page.</p></div>';
     }
+    if (adminTab === 'members') {
+      var ms = d.members, mem = ms.list.filter(function (m) { return m.status === 'Member'; }), wl = ms.list.filter(function (m) { return m.status === 'Waitlist'; });
+      var row = function (m) { return '<tr><td>' + esc(m.name) + '</td><td>' + esc(m.phone) + '</td><td>' + esc(m.email) + '</td><td>' + esc(m.joined) + '</td><td>' + (d.hub.members ? (m.thisWeek ? 'Yes' : '<span class="muted">No</span>') : esc(m.lastOrdered)) + '</td></tr>'; };
+      var head = '<thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Joined</th><th>' + (d.hub.members ? 'Ordered this week' : 'Last ordered') + '</th></tr></thead>';
+      return '<p class="summary"><b>' + ms.count + '</b> member' + (ms.count === 1 ? '' : 's') + (ms.cap ? ', limit <b>' + ms.cap + '</b>' : '') + ', ' + (ms.waitlist ? '<b>' + ms.waitlist + '</b> on the waitlist' : 'nobody on the waitlist') + '.</p>' +
+        (mem.length ? '<div class="tablewrap"><table class="ui">' + head + '<tbody>' + mem.map(row).join('') + '</tbody></table></div>' : '<p>No members yet.</p>') +
+        (wl.length ? '<h3 style="margin-top:22px">Waitlist</h3><div class="tablewrap"><table class="ui"><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Waiting since</th></tr></thead><tbody>' +
+          wl.map(function (m) { return '<tr><td>' + esc(m.name) + '</td><td>' + esc(m.phone) + '</td><td>' + esc(m.email) + '</td><td>' + esc(m.joined) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
+        '<p class="note" style="margin-top:10px">Everyone on our list for this hub. Someone moving or leaving? Tell us with Contact us.</p>';
+    }
+    if (adminTab === 'contact') {
+      return '<section class="hubtop" style="padding-top:0"><form class="formcol" id="ct-form" style="border-top:0;padding-top:0" novalidate>' +
+        '<p>Something wrong with an order, a delivery or an invoice? Tell us here. It comes straight to the Foodtogether team, with your hub on it.</p>' +
+        '<div class="field"><label for="ct-about">What\'s it about?</label><select id="ct-about">' + (d.about || []).map(function (a) { return '<option>' + esc(a) + '</option>'; }).join('') + '</select></div>' +
+        '<div class="field"><label for="ct-msg">Message</label><textarea id="ct-msg" rows="5" placeholder="e.g. Two crates of broccoli arrived damaged"></textarea></div>' +
+        '<div class="field"><label for="ct-photo">Photo <span class="muted" style="font-weight:400">(optional, handy for damaged or missing produce)</span></label><input id="ct-photo" type="file" accept="image/*"></div>' +
+        '<div class="field"><label for="ct-reply">Reply to</label><input id="ct-reply" type="email" autocomplete="email" value="' + esc(d.email || '') + '"></div>' +
+        '<p class="form-error" id="ct-err" hidden></p>' +
+        '<div><button class="btn go" type="submit" id="ct-go">Send message</button></div><p class="note" id="ct-done" hidden><b>Sent.</b> We\'ll reply to the address above, on weekdays.</p></form>' +
+        '<div style="display:flex;flex-direction:column;gap:10px"><h3>Or email us</h3><p style="user-select:all;font-weight:600">info@foodtogether.co.nz</p><p class="muted small">We reply on weekdays. If it\'s about today\'s delivery, say so at the start.</p></div></section>';
+    }
     if (adminTab === 'extras') {
       var x = d.extras;
       if (x.state === 'notyet') return waiting('Nothing to choose yet.', 'Your extra crates are offered with the packing list' + (x.due ? ' (due ' + esc(x.due) + ')' : '') + '. Choose them here then.');
@@ -859,6 +883,24 @@
         '<p class="form-error" id="ex-err" hidden></p><div style="margin-top:14px"><button class="btn go" type="button" id="extras-confirm">' + (x.confirmed ? 'Save changes' : 'Confirm extras') + '</button></div>';
     }
     return '';
+  }
+  // A photo for Contact us, made at most 1600px on its longest side as a JPEG,
+  // so a phone's 10 MB picture goes as a few hundred KB. null: no photo.
+  function shrinkPhoto(file) {
+    if (!file) return Promise.resolve(null);
+    return new Promise(function (ok, fail) {
+      var url = URL.createObjectURL(file), img = new Image();
+      img.onload = function () {
+        var k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+        c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+        c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+        URL.revokeObjectURL(url);
+        var data = c.toDataURL('image/jpeg', 0.82).split(',')[1];
+        ok({ name: String(file.name || 'photo').replace(/\.[^.]*$/, '') + '.jpg', type: 'image/jpeg', data: data });
+      };
+      img.onerror = function () { URL.revokeObjectURL(url); fail(new Error('photo')); };
+      img.src = url;
+    });
   }
   function bindAdmin() {
     var f = document.getElementById('admin-form');
@@ -884,6 +926,24 @@
     var sel = document.getElementById('a-hub');
     if (sel) sel.addEventListener('change', function () { adminHub = sel.value; adminTab = ''; ADMIN = null; route(); });
     app.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { adminTab = b.getAttribute('data-tab'); route(); }); });
+    var cf = document.getElementById('ct-form');
+    if (cf) {
+      cf.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var msg = val('ct-msg'), reply = val('ct-reply'), file = document.getElementById('ct-photo').files[0];
+        if (!msg) { showErr('ct-err', 'Write a message first.'); return; }
+        if (!EMAIL_RE.test(reply)) { showErr('ct-err', 'The reply address doesn\'t look right. Check for a typo.'); return; }
+        busy('ct-go', true);
+        shrinkPhoto(file).then(function (photo) {
+          return send({ action: 'contact', token: adminToken(), hub: ADMIN.data.hub.id, about: val('ct-about'), message: msg, replyTo: reply, photo: photo });
+        }).then(function (res) {
+          busy('ct-go', false);
+          if (!res || !res.ok) { showErr('ct-err', res && res.error === 'photo' ? 'That photo couldn\'t be sent. Try a smaller one, or email it to info@foodtogether.co.nz.' : res && res.error === 'message' ? 'Write a message first.' : res && res.error === 'toomany' ? 'That\'s a lot of messages today. Email info@foodtogether.co.nz instead.' : errorText(res && res.error)); return; }
+          document.getElementById('ct-err').hidden = true; document.getElementById('ct-done').hidden = false;
+          document.getElementById('ct-msg').value = ''; document.getElementById('ct-photo').value = '';
+        }).catch(function () { busy('ct-go', false); showErr('ct-err', 'That photo couldn\'t be read. Try another, or send the message without it.'); });
+      });
+    }
     var x = ADMIN.data.extras;
     if (adminTab === 'extras' && x && x.state === 'open') {
       var boxes = app.querySelectorAll('[data-extra]');
