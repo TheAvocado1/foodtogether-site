@@ -294,6 +294,30 @@
   .field textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 6px; min-height: 140px; resize: vertical; width: 100%; box-sizing: border-box; }
   .loading { padding-block: 40px; }
   .actions { display: flex; gap: 12px; flex-wrap: wrap; }
+  /* hidden always hides, even where an inline style sets display (the
+     "Change it" box showed its fields before it was opened). */
+  [hidden] { display: none !important; }
+  /* The hub list: the heading row and the hub rows share one set of columns,
+     so they line up whatever a hub's status says (the last column was "auto",
+     sized by its own text in each row). */
+  .hubhead, .hubrow { grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) minmax(0, 1fr) minmax(0, 1.1fr) 12.5rem; }
+  .hubrow .status { white-space: normal; }
+  .status.invite { color: var(--muted); }
+  .status.invite::before { background: transparent; border: 1.5px solid currentColor; }
+  .nav .btn.sm { padding: 7px 14px; }
+  .orderrows { margin-top: 18px; border-top: 2px solid var(--rule-strong); }
+  .orderrow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 6px 20px; align-items: center; padding: 14px 4px; border-bottom: 1px solid var(--rule); }
+  .weekbox { border-top: 2px solid var(--rule-strong); margin-top: 22px; padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
+  .weekbox ul { margin: 0; padding-left: 20px; }
+  .packwrap { overflow-x: auto; }
+  .packwrap p { margin: 18px 0 6px; }
+  .adminbar select { max-width: 100%; }
+  @media (max-width: 860px) {
+    .hubrow { grid-template-columns: minmax(0, 1fr) auto; }
+    .hubrow .status { white-space: nowrap; }
+    .orderrow { grid-template-columns: minmax(0, 1fr) auto; }
+    .orderrow > :nth-child(2) { grid-column: 1; grid-row: 2; }
+  }
 </style>
 </head>
 <body>
@@ -308,12 +332,14 @@
       <a href="#hubs" data-nav="hubs">Find a hub</a>
       <a href="#how" data-nav="how">How it works</a>
       <a href="#start" data-nav="start">Host a hub</a>
+      <a href="#admin" data-nav="admin">Hub login</a>
+      <a class="btn go sm" href="#order" data-nav="order">Order</a>
     </nav>
   </div>
 </header>
 
 <div class="notice" role="note">
-  <div class="wrap"><b>Ordering is moving to this site hub by hub.</b> You can join a hub here now. Until your hub moves over, keep ordering the way you do now. Questions: <a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a></div>
+  <div class="wrap"><b>Ordering is moving to this site hub by hub.</b> If your hub has an Order button here, order here. If not, keep ordering the way you do now. Questions: <a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a></div>
 </div>
 
 <main id="app" class="wrap" tabindex="-1"></main>
@@ -321,7 +347,7 @@
 <footer>
   <div class="wrap">
     <div><b style="color:var(--fg)">Foodtogether Aotearoa</b><br><a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a></div>
-    <nav aria-label="Footer"><a href="#faq">Questions</a><a href="#privacy">Your information</a><a href="#start">Host a hub</a></nav>
+    <nav aria-label="Footer"><a href="#faq">Questions</a><a href="#privacy">Your information</a><a href="#start">Host a hub</a><a href="#admin">Hub login</a></nav>
   </div>
 </footer>
 
@@ -331,6 +357,10 @@
 // me" and messages to a coordinator are POSTed to the same web app, which
 // writes the People tab and sends the emails (src/29_site_api.js). A hub's
 // pick-up address and its coordinator's email are never sent to this page.
+// Members order on #order-<hub> (GET ?api=order, POST order / lookup:
+// src/31_site_orders.js); the bank account comes back only with an order.
+// Coordinators sign in by emailed link (#signin-<token>, then #admin: POST
+// signin / admin / extras / signout, src/32_hub_admin.js).
 (function () {
   var API = 'https://script.google.com/macros/s/AKfycbzZjvX1tUHByFik9rEMzmFhDGpGleWdnBAXdInP-2vdlTlaSGOhCGLLpMaXW0uMvyx-0w/exec';
   var app = document.getElementById('app');
@@ -365,6 +395,7 @@
 
   // ---------- pieces ----------
   function status(h) {
+    if (h.invite && h.status !== 'break' && h.status !== 'paused') return '<span class="status invite">By invitation</span>';
     if (h.status === 'full') return '<span class="status full">Full, waitlist open</span>';
     if (h.status === 'soon') return '<span class="status soon">Opening soon</span>';
     if (h.status === 'break') return '<span class="status break">On a break, back ' + esc(shortDate(h.back)) + '</span>';
@@ -372,10 +403,13 @@
     return '<span class="status open">Taking new members</span>';
   }
   function shortDate(s) { return String(s || '').replace(/^\w+day /, ''); }
+  // Only a hub that takes its members' orders on this site has an order page;
+  // every other hub orders through its coordinator.
   function howToOrder(h) {
-    if (h.invite) return 'By invitation';
-    return h.ordering === 'coordinator' ? 'Through the coordinator' : 'Members order each week';
+    if (h.ordering === 'coordinator') return 'Through the coordinator';
+    return h.orderUrl ? 'Order online here' : 'Online, once it opens';
   }
+  function boxName(key) { return String(key).replace(/\s*\$\s*[\d.]+\s*$/, '').trim() || key; }
   function place(h) { return h.suburb && h.suburb !== h.name ? h.suburb + ', ' + h.market : h.market; }
   function joinLabel(h) {
     if (h.status === 'full') return 'Join the waitlist';
@@ -479,7 +513,7 @@
       how = '<p>This hub takes orders through its coordinator. Join, and the coordinator will get in touch about ordering.</p><div class="actions">' + join + msg + '</div>';
     } else {
       how = '<p>Members choose and pay for their own boxes each week' + (h.orderBy ? ', by ' + esc(h.orderBy) : '') + '. Skip any week you like.</p>' +
-        '<div class="actions">' + join + (h.orderUrl ? '<a class="btn plain" href="' + esc(h.orderUrl) + '">I\'m a member: order this week</a>' : '') + '</div>' +
+        '<div class="actions">' + (h.orderUrl ? '<a class="btn go" href="#order-' + esc(h.id) + '">Order this week</a>' + join.replace('btn go', 'btn plain') : join) + '</div>' +
         (msg ? '<p class="small">Question about the hub? <a href="#message-' + esc(h.id) + '">Message the coordinator</a>.</p>' : '');
     }
     var dl = '';
@@ -494,7 +528,9 @@
       '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px">' + status(h) + '<h1>' + esc(h.name) + '</h1>' +
         (h.blurb ? '<p style="font-size:1.125rem">' + esc(h.blurb) + '</p>' : '') +
         (h.photo ? '<img src="' + esc(h.photo) + '" alt="" style="max-width:100%;border-radius:8px">' : '') +
-        '<dl class="deflist">' + dl + '</dl>' + breakNote(h) + how + '</div>' + boxes + '</section>';
+        '<dl class="deflist">' + dl + '</dl>' + breakNote(h) + how +
+        '<p class="small muted">Run this hub? <a href="#admin">Hub login</a></p></div>' +
+        '<div>' + boxes + '<div id="hub-week"></div></div></section>';
   };
 
   views.join = function (id) {
@@ -525,7 +561,7 @@
       ? '<p>This hub takes orders through its coordinator. We\'ve passed on your details, and they\'ll be in touch about ordering.</p>'
       : h.orderUrl ? '<p>Orders for this week close <b>' + esc(h.orderBy || 'at the cut-off') + '</b>.</p>'
       : '<p>We\'ll email you how to order when this hub\'s ordering opens.</p>';
-    var acts = (h.ordering !== 'coordinator' && h.orderUrl && (h.status === 'open' || h.status === 'full') ? '<a class="btn go" href="' + esc(h.orderUrl) + '">Order this week</a>' : '') +
+    var acts = (h.ordering !== 'coordinator' && h.orderUrl && (h.status === 'open' || h.status === 'full') ? '<a class="btn go" href="#order-' + esc(h.id) + '">Order this week</a>' : '') +
       '<a class="btn plain" href="#hub-' + esc(h.id) + '">Back to the hub</a>';
     return doneView('Kia ora ' + first + ', you\'re in.', '<p>You\'re a member of ' + esc(h.name) + '. We\'ve emailed you the pick-up address and how it all works.</p>' + breakNote(h) + next, acts);
   }
@@ -591,21 +627,314 @@
       '<p>We don\'t sell or share your details with anyone else. Email <a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a> to see, correct or delete them.</p></section>';
   };
 
+  // This week's contents on a hub's page, once approved (any hub).
+  function weekContents(d) {
+    var withC = (d && d.ok && d.boxes || []).filter(function (b) { return b.contents && b.contents.length; });
+    if (!withC.length) return '';
+    return '<div class="weekbox"><h2>In this week\'s boxes</h2>' + withC.map(function (b) {
+      return '<div><h3>' + esc(b.name) + '</h3><ul>' + b.contents.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>'; }).join('') +
+      '<p class="note">The plan for this week. An item may change if supply does.</p></div>';
+  }
+
+  // ---------- order: choose your hub ----------
+  // #order, the Order button: straight to the hub you ordered from before, or
+  // the hubs that take orders here. Linked from the old shop as well.
+  views.orderpick = function () {
+    if (!DATA) return loadingView('hubs');
+    var mine = hubById(store('ft-hub') || ''), online = DATA.hubs.filter(function (h) { return h.orderUrl; });
+    return '<section style="max-width:900px"><h1>Order your box</h1>' +
+      (mine && mine.orderUrl ? '<div class="actions" style="margin-top:18px"><a class="btn go" href="#order-' + esc(mine.id) + '">Order from ' + esc(mine.name) + '</a></div><p class="muted small" style="margin-top:8px">Not your hub any more? Choose another below.</p>' : '') +
+      '<p style="margin-top:16px">Choose your hub. You don\'t need an account: you order with your email address, then pay by bank transfer with the reference we give you. Only paid orders are bought.</p>' +
+      (online.length ? '<div class="orderrows">' + online.map(function (h) {
+        return '<div class="orderrow"><span><h3>' + esc(h.name) + '</h3><span class="muted small">' + esc(place(h)) + '</span></span>' +
+          '<span class="small">' + (h.pickup ? 'Pick up ' + esc(h.pickup) : '') + (h.orderBy ? '<br>Order by ' + esc(h.orderBy) : '') + '</span>' +
+          '<a class="btn go sm" href="#order-' + esc(h.id) + '">Order</a></div>'; }).join('') + '</div>'
+        : '<p class="muted" style="margin-top:16px">No hub takes orders on this site yet.</p>') +
+      '<p style="margin-top:20px">Your hub isn\'t listed here? It takes orders through its coordinator, or hasn\'t moved to this site yet: keep ordering the way you do now. <a href="#hubs">See all hubs</a>.</p></section>';
+  };
+
+  // ---------- order (members order and pay each week) ----------
+  // GET ?api=order&hub= (never cached: the window and boxes change), then
+  // POST order / lookup. The server re-checks everything the page checks.
+  var ORDER = null, cart = {}, clockTimer = null;
+  function loadOrder(id) {
+    return fetch(API + '?api=order&hub=' + encodeURIComponent(id)).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+      .then(function (d) { ORDER = { id: id, data: d, at: Date.now() }; return d; });
+  }
+  function when(ms, withTime) {
+    var o = { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Pacific/Auckland' };
+    if (withTime) { o.hour = 'numeric'; o.minute = '2-digit'; }
+    try { return new Date(ms).toLocaleString('en-NZ', o).replace(/,(?= \d+:)/, ' at').replace(/ ([ap])\.?m\.?$/i, function (x, a) { return a.toLowerCase() + 'm'; }); }
+    catch (e) { return new Date(ms).toString(); }
+  }
+  function orderCrumb(d) { return '<p class="crumb"><a href="#hub-' + esc(d.hub.id) + '">' + esc(d.hub.name) + '</a> / Order</p>'; }
+  function orderClosedView(d) {
+    var back = '<div class="actions"><a class="btn plain" href="#hub-' + esc(d.hub.id) + '">Back to ' + esc(d.hub.name) + '</a></div>';
+    var t = ({
+      coordinator: [esc(d.hub.name) + ' orders through its coordinator', '<p>Contact the hub\'s coordinator to order. You can message them from the hub\'s page.</p>'],
+      notonline: [esc(d.hub.name) + ' doesn\'t take orders on this site yet', '<p>Keep ordering the way you do now. We\'ll email members when the hub moves over.</p>'],
+      notyet: ['Ordering hasn\'t started at ' + esc(d.hub.name) + ' yet', '<p>We\'ll email members when it does.</p>'],
+      paused: [esc(d.hub.name) + ' isn\'t taking orders right now', '<p>We\'ll email members when it starts again.</p>'],
+      'break': [esc(d.hub.name) + ' is on a break', '<p>' + (d.hub.back ? 'It\'s back from <b>' + esc(d.hub.back) + '</b>. ' : '') + 'We\'ll email members before ordering opens again.</p>'],
+      closed: ['Orders for this week have closed', '<p>' + (d.window ? 'Ordering opens again <b>' + esc(when(d.window.opensAtMs, true)) + '</b>' + (d.window.closesAtMs ? ' and closes ' + esc(when(d.window.closesAtMs, true)) : '') + '.' : '') + ' Already ordered? Your confirmation email has your reference and the bank details.</p>']
+    })[d.closed] || ['Ordering isn\'t ready yet', '<p>This week\'s boxes aren\'t up yet. Check back soon, or email <a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a>.</p>'];
+    return orderCrumb(d) + '<section class="done"><h1>' + t[0] + '</h1>' + t[1] + back + '</section>';
+  }
+  views.order = function (id) {
+    if (!ORDER || ORDER.id !== id) return loadingView('the order page');
+    var d = ORDER.data;
+    if (!d || !d.ok) return notFound();
+    if (d.closed) return orderClosedView(d);
+    var me = store('ft-me') || {};
+    cart = {};
+    return orderCrumb(d) +
+      '<div class="orderhead"><div><p class="muted small">' + esc(d.hub.market) + '</p><h1>Order from ' + esc(d.hub.name) + '</h1></div>' +
+        '<div><p class="muted small">Orders close in</p><div class="clock" id="clock">--</div><p class="small">' + esc(when(d.window.closesAtMs, true)) + '.' + (d.hub.pickup ? ' Pick up ' + esc(d.hub.pickup) + '.' : '') + '</p></div></div>' +
+      '<div class="orderlayout"><div>' + d.boxes.map(function (b, i) {
+          return '<div class="orderbox"><div><h3>' + esc(b.name) + ' <span class="num" style="font-family:var(--sans);font-weight:700;font-size:1rem">' + money(b.price) + '</span></h3></div>' +
+            '<div class="stepper"><button type="button" data-dec="' + i + '" aria-label="One fewer ' + esc(b.name) + '">−</button><output id="q-' + i + '" aria-live="polite">0</output><button type="button" data-inc="' + i + '" aria-label="One more ' + esc(b.name) + '">+</button></div>' +
+            (b.contents && b.contents.length ? '<p class="contents">' + esc(b.contents.join(', ')) + '</p>' : '') + '</div>'; }).join('') +
+        '<p class="note" style="margin-top:12px">GST included.' + (d.boxes.some(function (b) { return b.contents && b.contents.length; }) ? ' This is the plan for the week; an item may change if supply does.' : ' Seasonal fruit and vege: what goes in changes each week.') + '</p></div>' +
+      '<aside class="panel" id="panel"><h2 style="font-size:1.375rem">Your order</h2><div class="lines" id="lines"><span class="muted">No boxes yet.</span></div><div class="total"><span>Total</span><span id="total">$0</span></div>' +
+        '<div class="field"><label for="o-name">Name</label><input id="o-name" type="text" autocomplete="name" value="' + esc(me.name || '') + '"></div>' +
+        '<div class="field"><label for="o-email">Email</label><input id="o-email" type="email" autocomplete="email" value="' + esc(me.email || '') + '"></div>' +
+        '<div class="field"><label for="o-phone">Mobile</label><input id="o-phone" type="tel" autocomplete="tel" value="' + esc(me.phone || '') + '"></div>' +
+        '<input class="hp" id="o-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+        '<p class="form-error" id="o-err" hidden></p>' +
+        '<button class="btn go" type="button" id="place">Place order</button>' +
+        '<p class="note">We buy your box once your payment arrives. The bank details and your reference come up next. Ordering makes you a member of ' + esc(d.hub.name) + ': the coordinator sees your name, email, phone and order, to pack and hand out boxes. <a href="#privacy">Your information</a></p>' +
+        '<button class="linkish" type="button" id="change-toggle">Already ordered? Change it</button>' +
+        '<div id="change" style="display:flex;flex-direction:column;gap:10px" hidden><div class="field"><label for="l-email">Email</label><input id="l-email" type="email" value="' + esc(me.email || '') + '"></div><div class="field"><label for="l-ref">Reference</label><input id="l-ref" type="text" placeholder="e.g. kb103" autocapitalize="none"></div><div><button class="btn plain sm" type="button" id="lookup">Find my order</button></div><p class="note" id="l-msg" hidden></p></div>' +
+      '</aside></div>';
+  };
+  function orderError(code, d) {
+    return ({ details: 'Check your name and email address.', closed: 'Orders have just closed for this week.',
+      noboxes: 'Add at least one box with the + button.', full: d.hub.name + ' is full. Join the waitlist from the hub\'s page and we\'ll email you when there\'s a place.',
+      hub: 'This hub isn\'t taking orders right now.', busy: 'The site is busy. Try again in a moment.',
+      notfound: 'We couldn\'t find that order this week. Check the email and the reference in your confirmation email.' })[code]
+      || 'Something went wrong. Try again, or email info@foodtogether.co.nz.';
+  }
+  function orderDone(d, res, email) {
+    var bank = res.bank
+      ? '<dl class="bank"><dt>Amount</dt><dd>' + money(res.amount) + '</dd><dt>Account</dt><dd>' + esc(res.bank) + '</dd><dt>Reference</dt><dd>' + esc(res.reference) + '</dd></dl>' +
+        '<p>Put <b>' + esc(res.reference) + '</b> in the reference of your payment, exactly as written. It\'s how we match your payment to your box, and it stays yours every week.</p>'
+      : '<dl class="bank"><dt>Amount</dt><dd>' + money(res.amount) + '</dd><dt>Reference</dt><dd>' + esc(res.reference) + '</dd></dl><p>We\'ll email you the bank account to pay shortly.</p>';
+    return '<section class="done"><span class="rule" aria-hidden="true"></span><h1>' + (res.changed ? 'Order changed.' : 'Order in.') + ' Now pay before ' + esc(when(res.closesAtMs, true)) + '.</h1>' +
+      '<p>' + esc(res.lines.join(', ')) + '.' + (res.paid ? ' This order was already marked paid: if the new total is more, pay the difference with the same reference.' : '') + '</p>' + bank +
+      '<p>A copy is on its way to ' + esc(email) + '. To change your order, order again with the same email before the cut-off. Your reference stays the same.</p>' +
+      (res.pickup ? '<p>Pick up: <b>' + esc(res.pickup) + '</b>. The address is in your email.</p>' : '') +
+      '<div class="actions"><a class="btn plain" href="#hub-' + esc(d.hub.id) + '">Back to ' + esc(d.hub.name) + '</a></div></section>';
+  }
+  function bindOrder() {
+    var d = ORDER && ORDER.data;
+    if (!d || !d.ok || d.closed || !document.getElementById('panel')) return;
+    var max = d.maxPerLine || 12;
+    function tick() {
+      var ms = Math.max(0, d.window.closesAtMs - Date.now());
+      var dd = Math.floor(ms / 86400000), hr = Math.floor(ms / 3600000) % 24, mi = Math.floor(ms / 60000) % 60;
+      var el = document.getElementById('clock'); if (el) el.textContent = ms ? (dd ? dd + 'd ' : '') + hr + 'h ' + (mi < 10 ? '0' : '') + mi + 'm' : 'Closed';
+    }
+    tick(); clockTimer = setInterval(tick, 30000);
+    function redraw() {
+      var lines = [], total = 0;
+      d.boxes.forEach(function (b, i) { var q = cart[i] || 0; document.getElementById('q-' + i).textContent = q; if (q) { lines.push('<div class="l"><span>' + q + ' × ' + esc(b.name) + '</span><span>' + money(q * b.price) + '</span></div>'); total += q * b.price; } });
+      document.getElementById('lines').innerHTML = lines.length ? lines.join('') : '<span class="muted">No boxes yet.</span>';
+      document.getElementById('total').textContent = money(total);
+      return lines.length;
+    }
+    app.querySelectorAll('[data-inc],[data-dec]').forEach(function (b) {
+      b.addEventListener('click', function () {
+        var k = +(b.getAttribute('data-inc') || b.getAttribute('data-dec'));
+        cart[k] = Math.max(0, Math.min(max, (cart[k] || 0) + (b.hasAttribute('data-inc') ? 1 : -1)));
+        redraw();
+      });
+    });
+    document.getElementById('place').addEventListener('click', function () {
+      var n = val('o-name'), em = val('o-email');
+      var msg = !redraw() ? orderError('noboxes', d) : !n ? 'Add your name.' : !EMAIL_RE.test(em) ? 'That email address doesn\'t look right. Check for a typo.' : '';
+      if (msg) { showErr('o-err', msg); return; }
+      var items = {}; d.boxes.forEach(function (b, i) { if (cart[i]) items[b.key] = cart[i]; });
+      store('ft-me', { name: n, email: em, phone: val('o-phone') });
+      busy('place', true);
+      send({ action: 'order', hub: d.hub.id, name: n, email: em, phone: val('o-phone'), items: items, website: val('o-website') }).then(function (res) {
+        busy('place', false);
+        if (!res || !res.ok || !res.reference) { showErr('o-err', orderError(res && res.error, d)); return; }
+        if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+        store('ft-hub', d.hub.id);
+        app.innerHTML = orderDone(d, res, em); window.scrollTo(0, 0);
+      }).catch(function () { busy('place', false); showErr('o-err', orderError('', d)); });
+    });
+    document.getElementById('change-toggle').addEventListener('click', function () { var c = document.getElementById('change'); c.hidden = !c.hidden; });
+    document.getElementById('lookup').addEventListener('click', function () {
+      var m = document.getElementById('l-msg'), em = val('l-email'), rf = val('l-ref');
+      if (!EMAIL_RE.test(em) || !rf) { m.textContent = 'Add the email and the reference from your confirmation email.'; m.hidden = false; return; }
+      busy('lookup', true);
+      send({ action: 'lookup', hub: d.hub.id, email: em, reference: rf }).then(function (res) {
+        busy('lookup', false);
+        if (!res || !res.ok) { m.textContent = orderError(res && res.error, d); m.hidden = false; return; }
+        cart = {};
+        d.boxes.forEach(function (b, i) { for (var k in res.items) if (k.toUpperCase() === b.key.toUpperCase()) cart[i] = res.items[k]; });
+        redraw();
+        document.getElementById('o-name').value = res.name; document.getElementById('o-email').value = res.email;
+        if (res.phone) document.getElementById('o-phone').value = res.phone;
+        document.getElementById('place').textContent = 'Save changes';
+        m.textContent = 'Found your order (' + res.reference + (res.paid ? ', paid' : ', not paid yet') + '). Change the boxes, then save. Your reference stays the same.'; m.hidden = false;
+      }).catch(function () { busy('lookup', false); m.textContent = orderError('', d); m.hidden = false; });
+    });
+  }
+
+  // ---------- hub login (coordinators) ----------
+  // Sign in by emailed link: no password. The link's token is kept on this
+  // device ('ft-admin'); the server checks it, and the hub's Emails, each time.
+  var ADMIN = null, adminHub = '', adminTab = '', adminNote = '';
+  function adminToken() { return store('ft-admin'); }
+  function loadAdmin() {
+    return send({ action: 'admin', token: adminToken(), hub: adminHub }).then(function (res) {
+      if (!res || !res.ok) { if (res && res.error === 'signin') { store('ft-admin', null); adminNote = 'That sign-in link has run out, or you signed out. Ask for a new one below.'; } ADMIN = null; return res; }
+      ADMIN = { data: res, at: Date.now() }; adminHub = res.hub.id; return res;
+    });
+  }
+  function signInView() {
+    return '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>Hub login</h1>' +
+      '<p>For hub coordinators. Enter the email address we have for your hub, and we\'ll email you a link to your hub\'s page. There\'s no password: the link keeps you signed in on that device for 30 days.</p>' +
+      '<p>Your hub page has this week\'s orders, the packing list, your extra crates and the box contents.</p></div>' +
+      '<form class="formcol" id="admin-form" novalidate>' + (adminNote ? '<p class="breaknote">' + esc(adminNote) + '</p>' : '') +
+        '<div class="field"><label for="a-email">Your hub email</label><input id="a-email" type="email" autocomplete="email"></div>' +
+        '<p class="form-error" id="a-err" hidden></p><div><button class="btn go" type="submit" id="a-go">Email me a sign-in link</button></div>' +
+        '<p id="a-sent" hidden><b>Check your inbox.</b> If that address is one we have for a hub, the link is on its way. It can take a minute. Nothing came? Check spam, or email info@foodtogether.co.nz.</p></form></section>';
+  }
+  views.admin = function () {
+    if (!adminToken() || !ADMIN) return adminToken() ? loadingView('your hub') : signInView();
+    var d = ADMIN.data, h = d.hub;
+    var tabs = (h.members ? [['week', 'This week']] : []).concat([['pack', 'Packing list']], d.extras ? [['extras', 'Extras']] : [], [['contents', 'Contents']]);
+    if (!tabs.some(function (t) { return t[0] === adminTab; })) adminTab = tabs[0][0];
+    var pick = d.hubs.length > 1 ? '<div class="field" style="min-width:min(100%,260px)"><label for="a-hub">Hub</label><select id="a-hub">' +
+      d.hubs.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === h.id ? ' selected' : '') + '>' + esc(x.name + (x.name !== x.code ? ' (' + x.code + ')' : '')) + '</option>'; }).join('') + '</select></div>' : '';
+    return '<div class="adminbar"><div><p class="muted small">' + esc(h.code) + (h.market ? ' · ' + esc(h.market) : '') + (h.delivery ? ' · delivery ' + esc(h.delivery) : '') + '</p><h1>' + esc(h.name) + '</h1></div>' +
+        '<div style="display:flex;gap:16px;align-items:end;flex-wrap:wrap">' + pick + '<button class="linkish" type="button" id="a-out">Sign out</button></div></div>' +
+      '<div class="tabs" role="tablist">' + tabs.map(function (t) { return '<button type="button" class="tab" role="tab" data-tab="' + t[0] + '" aria-selected="' + (adminTab === t[0]) + '">' + t[1] + '</button>'; }).join('') + '</div>' +
+      '<div class="tabpanel" role="tabpanel">' + adminPanel(d) + '</div>';
+  };
+  function waiting(title, text) { return '<div class="waiting"><b>' + title + '</b><span>' + text + '</span></div>'; }
+  function boxesText(b) { var out = []; for (var k in b) out.push(b[k] + ' × ' + esc(boxName(k))); return out.join(', '); }
+  function adminPanel(d) {
+    var w = d.week;
+    if (adminTab === 'week') {
+      if (!w) return '<p>Ordering times aren\'t set for this hub yet. Email info@foodtogether.co.nz.</p>';
+      var paid = w.orders.filter(function (o) { return o.paid; }), paidMoney = 0, totals = {};
+      paid.forEach(function (o) { paidMoney += o.amount; for (var k in o.boxes) totals[k] = (totals[k] || 0) + o.boxes[k]; });
+      return '<p class="summary"><b>' + w.orders.length + '</b> order' + (w.orders.length === 1 ? '' : 's') + '. <b>' + paid.length + '</b> paid (' + money(paidMoney) + '), <b>' + (w.orders.length - paid.length) + '</b> waiting on payment. Orders ' + (w.open ? 'close' : 'closed') + ' ' + esc(w.closes) + '.</p>' +
+        (w.orders.length ? '<div class="tablewrap"><table class="ui"><thead><tr><th>Name</th><th>Payment</th><th>Boxes</th><th>Reference</th><th class="r">Amount</th><th>Phone</th></tr></thead><tbody>' +
+          w.orders.map(function (o) { return '<tr><td>' + esc(o.name) + '</td><td>' + (o.paid ? '<span class="paid">Paid</span>' : '<span class="unpaid">Not yet</span>') + '</td><td>' + boxesText(o.boxes) + '</td><td>' + esc(o.reference) + '</td><td class="r">' + money(o.amount) + '</td><td>' + esc(o.phone) + '</td></tr>'; }).join('') +
+          '</tbody><tfoot><tr><td colspan="2">Paid boxes</td><td>' + (boxesText(totals) || '—') + '</td><td></td><td class="r">' + money(paidMoney) + '</td><td></td></tr></tfoot></table></div>' : '') +
+        '<p class="note" style="margin-top:10px">Only paid orders are bought. We match payments by reference, usually within a day of them reaching the bank.</p>';
+    }
+    if (adminTab === 'pack') {
+      if (!d.pack.ready) return waiting('Not ready yet.', 'The packing list shows here once we\'ve checked and approved this week\'s order' + (d.pack.due ? ', by ' + esc(d.pack.due) : '') + '. It\'s emailed to you as well.');
+      var who = '';
+      if (w && w.orders.length) {
+        who = '<p><b>Who gets what</b></p><table><tr><th>Name</th><th>Paid</th><th>Boxes</th><th>Reference</th><th>Phone</th></tr>' +
+          w.orders.map(function (o) { return '<tr><td>' + esc(o.name) + '</td><td>' + (o.paid ? 'Yes' : '<b class="unpaid">No, don\'t pack</b>') + '</td><td>' + boxesText(o.boxes) + '</td><td>' + esc(o.reference) + '</td><td>' + esc(o.phone) + '</td></tr>'; }).join('') + '</table>';
+      }
+      return '<p class="note">Approved, so this is final. If we change anything, it changes here too. Key:<span class="key" style="background:var(--row-extras)"></span>moved from another box\'s extras<span class="key" style="background:var(--row-addon)"></span>extra crates</p>' +
+        '<div class="email packwrap">' + d.pack.html + who + '</div>';
+    }
+    if (adminTab === 'contents') {
+      if (!d.contents.ready || !d.contents.sections.length) return waiting('Not ready yet.', 'This week\'s box contents show here once we\'ve approved them' + (d.contents.due ? ', usually ' + esc(d.contents.due) : '') + '.');
+      return '<div style="display:flex;flex-direction:column;gap:18px;max-width:640px">' + d.contents.sections.map(function (s) {
+        return '<div><h3>' + esc(boxName(s.bundle)) + '</h3><ul style="margin:6px 0 0;padding-left:20px">' + s.products.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>'; }).join('') +
+        '<p class="note">The same contents are on the hub\'s public page and order page.</p></div>';
+    }
+    if (adminTab === 'extras') {
+      var x = d.extras;
+      if (x.state === 'notyet') return waiting('Nothing to choose yet.', 'Your extra crates are offered with the packing list' + (x.due ? ' (due ' + esc(x.due) + ')' : '') + '. Choose them here then.');
+      if (x.state === 'hand') return '<p>We\'ve already set this week\'s extra crates with you. To change them, email info@foodtogether.co.nz.</p>';
+      if (x.state === 'gone') return '<p>This week\'s order has gone to the market, so the extra crates can\'t change now. Anything wrong? Email info@foodtogether.co.nz.</p>';
+      var sum = 0; x.options.forEach(function (o) { if (o.on) sum += o.amount; });
+      return (x.confirmed ? '<p class="breaknote" style="margin-bottom:16px"><b>Confirmed.</b> You can change them here until the order goes to the market.</p>' : '') +
+        '<p style="margin-bottom:16px">Whole crates on top of your boxes, for the hub to sell or share. Untick any you don\'t want this week, then confirm. We order the rest from the market.</p>' +
+        '<div class="extras">' + x.options.map(function (o, i) { return '<label class="extra" for="ex-' + i + '"><input type="checkbox" id="ex-' + i + '" data-extra="' + i + '"' + (o.on ? ' checked' : '') + '><span>' + esc(o.name) + ' <span class="muted small">' + o.qty + (o.qty === 1 ? ' crate' : ' crates') + '</span></span><b class="num">' + money(o.amount) + '</b></label>'; }).join('') + '</div>' +
+        '<div class="total" style="max-width:720px;border-top:0"><span>Extra crates this week, GST included</span><span id="extras-total">' + money(sum) + '</span></div>' +
+        '<div class="field" style="max-width:720px;margin-top:12px"><label for="ex-note">Note for us <span class="muted" style="font-weight:400">(optional)</span></label><textarea id="ex-note" rows="2" style="min-height:0"></textarea></div>' +
+        '<p class="form-error" id="ex-err" hidden></p><div style="margin-top:14px"><button class="btn go" type="button" id="extras-confirm">' + (x.confirmed ? 'Save changes' : 'Confirm extras') + '</button></div>';
+    }
+    return '';
+  }
+  function bindAdmin() {
+    var f = document.getElementById('admin-form');
+    if (f) {
+      f.addEventListener('submit', function (e) {
+        e.preventDefault();
+        var em = val('a-email');
+        if (!EMAIL_RE.test(em)) { showErr('a-err', 'That email address doesn\'t look right. Check for a typo.'); return; }
+        busy('a-go', true);
+        send({ action: 'signin', email: em }).then(function (res) {
+          busy('a-go', false);
+          if (!res || !res.ok) { showErr('a-err', errorText(res && res.error)); return; }
+          document.getElementById('a-err').hidden = true; document.getElementById('a-sent').hidden = false;
+        }).catch(function () { busy('a-go', false); showErr('a-err', errorText('')); });
+      });
+      return;
+    }
+    if (!ADMIN) return;
+    document.getElementById('a-out').addEventListener('click', function () {
+      send({ action: 'signout', token: adminToken() }).catch(function () {});
+      store('ft-admin', null); ADMIN = null; adminHub = ''; adminNote = 'You\'ve signed out.'; route();
+    });
+    var sel = document.getElementById('a-hub');
+    if (sel) sel.addEventListener('change', function () { adminHub = sel.value; adminTab = ''; ADMIN = null; route(); });
+    app.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { adminTab = b.getAttribute('data-tab'); route(); }); });
+    var x = ADMIN.data.extras;
+    if (adminTab === 'extras' && x && x.state === 'open') {
+      var boxes = app.querySelectorAll('[data-extra]');
+      var sum = function () { var t = 0; boxes.forEach(function (b) { if (b.checked) t += x.options[+b.getAttribute('data-extra')].amount; }); document.getElementById('extras-total').textContent = money(t); };
+      boxes.forEach(function (b) { b.addEventListener('change', sum); });
+      document.getElementById('extras-confirm').addEventListener('click', function () {
+        var chosen = []; boxes.forEach(function (b) { if (b.checked) chosen.push(x.options[+b.getAttribute('data-extra')].label); });
+        busy('extras-confirm', true);
+        send({ action: 'extras', token: adminToken(), hub: ADMIN.data.hub.id, chosen: chosen, note: val('ex-note') }).then(function (res) {
+          busy('extras-confirm', false);
+          if (!res || !res.ok) { showErr('ex-err', res && res.error === 'extras' ? 'The extras can\'t change any more: the order may have gone to the market. Email info@foodtogether.co.nz.' : errorText(res && res.error)); return; }
+          ADMIN = { data: res, at: Date.now() }; route();
+        }).catch(function () { busy('extras-confirm', false); showErr('ex-err', errorText('')); });
+      });
+    }
+  }
+
   function notFound() { return '<section class="done"><h1>Page not found</h1><div><a class="btn" href="#hubs">Find a hub</a></div></section>'; }
 
   // ---------- router ----------
-  var NEEDS_DATA = { hubs: 1, hub: 1, join: 1, message: 1 };
+  var NEEDS_DATA = { hubs: 1, hub: 1, join: 1, message: 1, order: 0, orderpick: 1 };
   function route() {
     var hash = (location.hash || '#home').slice(1);
-    var m = hash.match(/^(hub|join|message)-([a-z0-9-]+)$/);
+    var m = hash.match(/^(hub|join|message|order|signin)-([a-z0-9-]+)$/);
     var name = m ? m[1] : hash.replace(/-.*$/, ''), arg = m ? m[2] : null;
-    if (name === 'soon' || name === 'order' || name === 'admin') name = 'hubs';
+    // The emailed sign-in link: keep its token on this device, then drop it
+    // from the address bar and the history.
+    if (name === 'signin') { store('ft-admin', arg); ADMIN = null; adminHub = ''; adminNote = ''; location.replace('#admin'); return; }
+    if (name === 'soon') name = 'hubs';
+    if (name === 'order' && !arg) name = 'orderpick';
+    if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
     app.innerHTML = (views[name] || notFound)(arg);
     document.querySelectorAll('[data-nav]').forEach(function (a) {
       var n = a.getAttribute('data-nav');
-      if (n === name || (n === 'hubs' && NEEDS_DATA[name])) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
+      if (n === name || (n === 'order' && (name === 'orderpick' || name === 'order')) || (n === 'hubs' && NEEDS_DATA[name] && name !== 'orderpick')) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     window.scrollTo(0, 0);
+    // The order page always asks afresh (the window and the boxes move), but
+    // not on every redraw: a minute is fresh enough.
+    if (name === 'order' && (!ORDER || ORDER.id !== arg || Date.now() - ORDER.at > 60000)) {
+      ORDER = null; app.innerHTML = loadingView('the order page');
+      loadOrder(arg).then(function () { if ((location.hash || '#home').slice(1) === hash) route(); })
+        .catch(function () { app.innerHTML = '<section class="done"><h1>We couldn\'t load the order page just now</h1><p>Try again in a minute.</p><div class="actions"><a class="btn go" href="javascript:location.reload()">Try again</a></div></section>'; });
+      return;
+    }
+    if (name === 'admin' && adminToken() && (!ADMIN || Date.now() - ADMIN.at > 60000)) {
+      ADMIN = null; app.innerHTML = loadingView('your hub');
+      loadAdmin().then(function () { if ((location.hash || '#home').slice(1) === hash) route(); })
+        .catch(function () { app.innerHTML = '<section class="done"><h1>We couldn\'t load your hub just now</h1><p>Try again in a minute.</p><div class="actions"><a class="btn go" href="javascript:location.reload()">Try again</a></div></section>'; });
+      return;
+    }
     if (NEEDS_DATA[name] && !DATA) {
       loadHubs().then(function () { if ((location.hash || '#home').slice(1) === hash) route(); })
         .catch(function () { app.innerHTML = failView(); });
@@ -646,7 +975,7 @@
         if (!checked('j-consent')) return errorText('consent');
         store('ft-me', { name: n, email: em, phone: val('j-phone') });
         return { action: 'join', hub: h.id, name: n, email: em, phone: val('j-phone'), postcode: val('j-pc'), consent: true, marketing: checked('j-news'), website: val('j-website') };
-      }, function (res) { return joinDone(h, val('j-name') || (store('ft-me') || {}).name || '', res); });
+      }, function (res) { store('ft-hub', h.id); return joinDone(h, val('j-name') || (store('ft-me') || {}).name || '', res); });
     }
     if (name === 'message' && document.getElementById('msg-form')) {
       var hm = hubById(arg);
@@ -658,6 +987,13 @@
         store('ft-me', { name: n, email: em, phone: val('m-phone') });
         return { action: 'message', hub: hm.id, name: n, email: em, phone: val('m-phone'), message: t, website: val('m-website') };
       }, function () { return doneView('Sent.', '<p>Your message has gone to the ' + esc(hm.name) + ' coordinator. They\'ll reply to your email.</p>', '<a class="btn plain" href="#hub-' + esc(hm.id) + '">Back to the hub</a>'); });
+    }
+    if (name === 'order') bindOrder();
+    if (name === 'admin') bindAdmin();
+    if (name === 'hub' && arg) {
+      var fill = function () { var el = document.getElementById('hub-week'); if (el && ORDER && ORDER.id === arg) el.innerHTML = weekContents(ORDER.data); };
+      if (ORDER && ORDER.id === arg && Date.now() - ORDER.at < 60000) fill();
+      else loadOrder(arg).then(fill).catch(function () {});
     }
     if (name === 'interest') {
       submitTo('int-form', 'i-err', 'i-go', function () {
