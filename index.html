@@ -288,9 +288,16 @@
   .notice b { color: var(--fg); }
   .reqs { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
   footer { padding-block: 28px 40px; }
+  .status.paused, .status.break { color: var(--fg); }
+  .status.paused::before, .status.break::before { background: transparent; border: 2px solid currentColor; }
+  .breaknote { border-left: 3px solid var(--rule); padding: 4px 0 4px 14px; }
+  .field textarea { font: inherit; padding: 10px 12px; border: 1px solid var(--rule); border-radius: 6px; min-height: 140px; resize: vertical; width: 100%; box-sizing: border-box; }
+  .loading { padding-block: 40px; }
+  .actions { display: flex; gap: 12px; flex-wrap: wrap; }
 </style>
 </head>
 <body>
+
 <header class="topbar">
   <div class="wrap">
     <a class="brand" href="#home" aria-label="Foodtogether home">
@@ -306,8 +313,7 @@
 </header>
 
 <div class="notice" role="note">
-  <div class="wrap"><b>We're still building this site.</b> Hub listings, joining and ordering open here soon. Until then, order through
-  <a href="https://foodtogether.co.nz">our current shop</a>, or email <a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a>.</div>
+  <div class="wrap"><b>Ordering is moving to this site hub by hub.</b> You can join a hub here now. Until your hub moves over, keep ordering the way you do now. Questions: <a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a></div>
 </div>
 
 <main id="app" class="wrap" tabindex="-1"></main>
@@ -315,37 +321,114 @@
 <footer>
   <div class="wrap">
     <div><b style="color:var(--fg)">Foodtogether Aotearoa</b><br><a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a></div>
-    <nav aria-label="Footer"><a href="#faq">Questions</a><a href="#start">Host a hub</a></nav>
+    <nav aria-label="Footer"><a href="#faq">Questions</a><a href="#privacy">Your information</a><a href="#start">Host a hub</a></nav>
   </div>
 </footer>
 
 <script>
-// Preview build (Nov 2026): real pages only. No forms, no sample hubs, nothing
-// stored. The full design with sample data is site/mockup.html (not published).
+// hubs.foodtogether.co.nz. Hubs come from the Hubs tab of the Foodtogether
+// spreadsheet (GET ?api=hubs, cached there 10 minutes); joining, "no hub near
+// me" and messages to a coordinator are POSTed to the same web app, which
+// writes the People tab and sends the emails (src/29_site_api.js). A hub's
+// pick-up address and its coordinator's email are never sent to this page.
 (function () {
+  var API = 'https://script.google.com/macros/s/AKfycbzZjvX1tUHByFik9rEMzmFhDGpGleWdnBAXdInP-2vdlTlaSGOhCGLLpMaXW0uMvyx-0w/exec';
   var app = document.getElementById('app');
   var MAIL = 'mailto:info@foodtogether.co.nz';
   function mail(subject) { return MAIL + '?subject=' + encodeURIComponent(subject); }
+  function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]; }); }
+  function money(n) { return '$' + Number(n).toFixed(2).replace(/\.00$/, ''); }
+  function val(id) { var el = document.getElementById(id); return el ? (el.value || '').trim() : ''; }
+  function checked(id) { var el = document.getElementById(id); return !!(el && el.checked); }
+  function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
+  var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-  var views = {};
+  // ---------- data ----------
+  var DATA = null, loading = null;
+  function loadHubs() {
+    if (DATA) return Promise.resolve(DATA);
+    if (loading) return loading;
+    var cached = null;
+    try { cached = JSON.parse(sessionStorage.getItem('ft-hubs') || 'null'); } catch (e) {}
+    if (cached && Date.now() - cached.at < 5 * 60 * 1000) { DATA = cached.data; return Promise.resolve(DATA); }
+    loading = fetch(API + '?api=hubs').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+      DATA = d; loading = null;
+      try { sessionStorage.setItem('ft-hubs', JSON.stringify({ at: Date.now(), data: d })); } catch (e) {}
+      return d;
+    }).catch(function (e) { loading = null; throw e; });
+    return loading;
+  }
+  function hubById(id) { var l = (DATA && DATA.hubs) || []; for (var i = 0; i < l.length; i++) if (l[i].id === id) return l[i]; return null; }
+  function send(body) {
+    return fetch(API, { method: 'POST', body: JSON.stringify(body) }).then(function (r) { return r.json(); });
+  }
 
+  // ---------- pieces ----------
+  function status(h) {
+    if (h.status === 'full') return '<span class="status full">Full, waitlist open</span>';
+    if (h.status === 'soon') return '<span class="status soon">Opening soon</span>';
+    if (h.status === 'break') return '<span class="status break">On a break, back ' + esc(shortDate(h.back)) + '</span>';
+    if (h.status === 'paused') return '<span class="status paused">Not taking orders right now</span>';
+    return '<span class="status open">Taking new members</span>';
+  }
+  function shortDate(s) { return String(s || '').replace(/^\w+day /, ''); }
+  function howToOrder(h) {
+    if (h.invite) return 'By invitation';
+    return h.ordering === 'coordinator' ? 'Through the coordinator' : 'Members order each week';
+  }
+  function place(h) { return h.suburb && h.suburb !== h.name ? h.suburb + ', ' + h.market : h.market; }
+  function joinLabel(h) {
+    if (h.status === 'full') return 'Join the waitlist';
+    if (h.status === 'soon') return 'Join before it opens';
+    return 'Join ' + h.name;
+  }
+  function breakNote(h) {
+    if (!h.back) return '';
+    return '<p class="breaknote">' + (h.status === 'break'
+      ? 'The hub is on a break. It\'s back from <b>' + esc(h.back) + '</b>. You can still join now.'
+      : 'Last pick-up before the break: <b>' + esc(h.lastBefore || '') + '</b>. Back from <b>' + esc(h.back) + '</b>.') + '</p>';
+  }
   function howSteps() {
     return '<ol class="howlist" style="margin-top:16px">' +
       '<li><b>Join a hub near you.</b> It\'s free, and you can stop any time.</li>' +
       '<li><b>Order by the cut-off.</b> Choose your boxes each week, or skip the week.</li>' +
       '<li><b>Collect on pick-up day.</b> Volunteers at the hub pack the boxes. Bring a bag.</li></ol>';
   }
+  function loadingView(what) { return '<section class="loading"><p class="muted">Loading ' + what + '…</p></section>'; }
+  function failView() {
+    return '<section class="done"><h1>We couldn\'t load the hubs just now</h1><p>Try again in a minute. If it keeps happening, email us your suburb and we\'ll tell you what\'s near you.</p>' +
+      '<div class="actions"><a class="btn go" href="javascript:location.reload()">Try again</a><a class="btn plain" href="' + mail('Is there a hub near me?') + '">Email us</a></div></section>';
+  }
+  function doneView(title, text, actions) {
+    return '<section class="done"><span class="rule" aria-hidden="true"></span><h1>' + title + '</h1>' + text + '<div class="actions">' + (actions || '<a class="btn plain" href="#hubs">Back to hubs</a>') + '</div></section>';
+  }
+  function errorText(code) {
+    return ({ details: 'Check your name and email address.', consent: 'Tick the box so your coordinator can see your details. They need them to hand out your box.',
+      hub: 'This hub isn\'t taking sign-ups here right now. Email info@foodtogether.co.nz and we\'ll sort it out.',
+      again: 'Your message has already gone. The coordinator will reply by email.', busy: 'The site is busy. Try again in a moment.' })[code]
+      || 'Something went wrong. Try again, or email info@foodtogether.co.nz.';
+  }
+  function personFields(prefix, opts) {
+    var me = store('ft-me') || {};
+    return '<div class="field"><label for="' + prefix + '-name">Name</label><input id="' + prefix + '-name" type="text" autocomplete="name" value="' + esc(me.name || '') + '"></div>' +
+      '<div class="two"><div class="field"><label for="' + prefix + '-email">Email</label><input id="' + prefix + '-email" type="email" autocomplete="email" value="' + esc(me.email || '') + '"></div>' +
+      '<div class="field"><label for="' + prefix + '-phone">Mobile' + (opts && opts.phoneOptional ? ' <span class="muted" style="font-weight:400">(optional)</span>' : '') + '</label><input id="' + prefix + '-phone" type="tel" autocomplete="tel" value="' + esc(me.phone || '') + '"></div></div>' +
+      '<input class="hp" id="' + prefix + '-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">';
+  }
+
+  // ---------- views ----------
+  var views = {};
 
   views.home = function () {
     return '' +
     '<section class="hero">' +
       '<h1>Fresh fruit and vege boxes, picked up down the road.</h1>' +
       '<p class="lead">Foodtogether hubs are run by local groups: churches, schools, community houses and neighbours. We buy in bulk from the market, the hub\'s volunteers pack the boxes, and you collect yours on pick-up day. Buying together keeps the price down.</p>' +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap;margin-top:22px"><a class="btn go" href="#how">How it works</a><a class="btn plain" href="#start">Host a hub</a></div>' +
+      '<form class="search" id="home-search" role="search"><label for="home-q" class="hp">Suburb, town or postcode</label><input id="home-q" type="search" placeholder="Your suburb, town or postcode"><button class="btn go" type="submit">Find a hub</button></form>' +
     '</section>' +
     '<section class="block"><h2>How a week works</h2>' + howSteps() + '</section>' +
     '<section class="pair block">' +
-      '<div><h2>Looking for a hub?</h2><p>The list of hubs goes up here soon. Until then, email us your suburb and we\'ll tell you what\'s near you.</p><a class="btn plain" href="' + mail('Is there a hub near me?') + '">Email us</a></div>' +
+      '<div><h2>No hub near you?</h2><p>Tell us your suburb. When enough people in one area ask, we look for a group to host a hub there.</p><a class="btn plain" href="#interest">Leave your details</a></div>' +
       '<div><h2>Host a hub</h2><p>Churches, schools, marae, community centres and groups of neighbours run our hubs. We buy the food and plan the boxes. You give people a place to collect it.</p><a class="btn plain" href="#start">How hosting works</a></div>' +
     '</section>' +
     '<section class="block"><h2>Who we are</h2><p style="margin-top:12px">Foodtogether is a licensed brand of the social enterprise Do More Good Ltd, which has been helping New Zealanders get affordable fruit and vegetables for over 25 years. We give communities the support, compliance and logistics to run produce co-ops and pop-ups, so families can buy fresh food together for less.</p></section>';
@@ -354,7 +437,122 @@
   views.how = function () {
     return '<section style="max-width:760px"><h1>How it works</h1>' + howSteps() +
       '<p style="margin-top:22px">The produce comes from the wholesale market. Depending on where the hub is, it\'s delivered to the hub or collected from the market. Because everyone orders ahead, there\'s very little waste, and anything left over goes to local needs such as a foodbank.</p>' +
-      '<p style="margin-top:14px">Some hubs also deliver.</p></section>';
+      '<p style="margin-top:14px">Each hub orders one of two ways. At some, members order and pay for their own boxes each week. At others, the hub\'s coordinator takes everyone\'s orders. The hub\'s page says which.</p>' +
+      '<div class="actions" style="margin-top:22px"><a class="btn go" href="#hubs">Find a hub</a></div></section>';
+  };
+
+  var hubFilter = { q: '', market: 'All' };
+  views.hubs = function () {
+    if (!DATA) return loadingView('hubs');
+    var markets = ['All'].concat(DATA.markets || []);
+    return '<section><h1>Find a hub</h1>' +
+      '<div class="finder"><div class="field"><label for="hub-q">Suburb, town or postcode</label><input id="hub-q" type="search" placeholder="e.g. Sydenham or 8023" value="' + esc(hubFilter.q) + '"></div>' +
+      '<div class="chips" role="group" aria-label="Region">' + markets.map(function (m) { return '<button type="button" class="chip" data-market="' + esc(m) + '" aria-pressed="' + (hubFilter.market === m) + '">' + esc(m) + '</button>'; }).join('') + '</div></div>' +
+      '<div id="hublist"></div></section>';
+  };
+  function renderHubList() {
+    var q = hubFilter.q.trim().toLowerCase();
+    var list = DATA.hubs.filter(function (h) {
+      if (hubFilter.market !== 'All' && h.market !== hubFilter.market) return false;
+      return !q || (h.name + ' ' + h.suburb + ' ' + h.postcode + ' ' + h.market).toLowerCase().indexOf(q) >= 0;
+    });
+    var el = document.getElementById('hublist');
+    if (!list.length) {
+      el.innerHTML = '<div class="nohub"><h2>No hub there yet</h2><p>Leave your details and we\'ll tell you when one opens nearby. If you know a group that could host one, we\'d like to hear from them too.</p><div class="actions"><a class="btn" href="#interest">Leave your details</a><a class="btn plain" href="#start">Host a hub</a></div></div>';
+      return;
+    }
+    el.innerHTML = '<div class="hubrows"><div class="hubhead"><span>Hub</span><span>Pick up</span><span>Order by</span><span>How to order</span><span></span></div>' + list.map(function (h) {
+      return '<a class="hubrow" href="#hub-' + esc(h.id) + '"><span><h3>' + esc(h.name) + '</h3><span class="muted small">' + esc(place(h)) + '</span></span>' +
+        '<span><span class="k">Pick up </span>' + esc(h.pickup || '—') + '</span><span><span class="k">Order by </span>' + esc(h.orderBy || '—') + '</span><span class="small">' + howToOrder(h) + '</span>' + status(h) + '</a>';
+    }).join('') + '</div><p class="muted" style="margin-top:20px">Nothing near you? <a href="#interest">Leave your details</a> or <a href="#start">host a hub</a>.</p>';
+  }
+
+  views.hub = function (id) {
+    if (!DATA) return loadingView('the hub');
+    var h = hubById(id); if (!h) return notFound();
+    var join = '<a class="btn go" href="#join-' + esc(h.id) + '">' + esc(joinLabel(h)) + '</a>';
+    var msg = h.canMessage ? '<a class="btn plain" href="#message-' + esc(h.id) + '">Message the coordinator</a>' : '';
+    var how;
+    if (h.invite) {
+      how = '<p>This hub is for its own community, so joining is by invitation. Message the coordinator to ask about a place.</p><div class="actions">' + (msg || '<a class="btn plain" href="' + mail('Joining ' + h.name) + '">Email us</a>') + '</div>';
+    } else if (h.ordering === 'coordinator') {
+      how = '<p>This hub takes orders through its coordinator. Join, and the coordinator will get in touch about ordering.</p><div class="actions">' + join + msg + '</div>';
+    } else {
+      how = '<p>Members choose and pay for their own boxes each week' + (h.orderBy ? ', by ' + esc(h.orderBy) : '') + '. Skip any week you like.</p>' +
+        '<div class="actions">' + join + (h.orderUrl ? '<a class="btn plain" href="' + esc(h.orderUrl) + '">I\'m a member: order this week</a>' : '') + '</div>' +
+        (msg ? '<p class="small">Question about the hub? <a href="#message-' + esc(h.id) + '">Message the coordinator</a>.</p>' : '');
+    }
+    var dl = '';
+    if (h.pickup) dl += '<dt>Pick up</dt><dd>' + esc(h.pickup) + '</dd>';
+    if (h.orderBy) dl += '<dt>Order by</dt><dd>' + esc(h.orderBy) + ' each week</dd>';
+    dl += '<dt>Where</dt><dd>' + esc(h.suburb || h.market) + ' <span class="muted" style="font-weight:400">(we email you the address when you join)</span></dd>';
+    var boxes = h.boxes && h.boxes.length
+      ? '<div><h2>Boxes here</h2><ul class="boxlist">' + h.boxes.map(function (b) { return '<li><span><b>' + esc(b.name) + '</b></span><span class="pr">' + money(b.price) + '</span></li>'; }).join('') +
+        '</ul><p class="note" style="margin-top:8px">GST included. Seasonal fruit and vege: what goes in changes each week.</p></div>'
+      : '';
+    return '<p class="crumb"><a href="#hubs">All hubs</a> / ' + esc(h.market) + '</p>' +
+      '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px">' + status(h) + '<h1>' + esc(h.name) + '</h1>' +
+        (h.blurb ? '<p style="font-size:1.125rem">' + esc(h.blurb) + '</p>' : '') +
+        (h.photo ? '<img src="' + esc(h.photo) + '" alt="" style="max-width:100%;border-radius:8px">' : '') +
+        '<dl class="deflist">' + dl + '</dl>' + breakNote(h) + how + '</div>' + boxes + '</section>';
+  };
+
+  views.join = function (id) {
+    if (!DATA) return loadingView('the hub');
+    var h = hubById(id); if (!h || h.invite) return notFound();
+    var intro = h.ordering === 'coordinator'
+      ? 'Joining is free. This hub takes orders through its coordinator, who will get in touch about ordering.'
+      : 'Joining is free. Each week you choose whether to order, and you can leave any time.';
+    if (h.status === 'full') intro += ' The hub is full right now, so you\'ll go on the waitlist and we\'ll email you when a place comes up.';
+    if (h.status === 'soon') intro += ' The hub hasn\'t opened yet: we\'ll email you when it does.';
+    return '<p class="crumb"><a href="#hub-' + esc(h.id) + '">' + esc(h.name) + '</a> / Join</p>' +
+      '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>' + (h.status === 'full' ? 'Join the waitlist for ' : 'Join ') + esc(h.name) + '</h1><p>' + intro + '</p>' +
+        '<dl class="deflist">' + (h.pickup ? '<dt>Pick up</dt><dd>' + esc(h.pickup) + '</dd>' : '') + (h.orderBy ? '<dt>Order by</dt><dd>' + esc(h.orderBy) + '</dd>' : '') + '</dl>' + breakNote(h) + '</div>' +
+      '<form class="formcol" id="join-form" novalidate>' + personFields('j') +
+        '<div class="field" style="max-width:180px"><label for="j-pc">Postcode <span class="muted" style="font-weight:400">(optional)</span></label><input id="j-pc" type="text" inputmode="numeric" autocomplete="postal-code"></div>' +
+        '<label class="check" for="j-consent"><input type="checkbox" id="j-consent"><span>I\'m happy for the hub coordinator to see my name, email, phone and orders, so they can pack and hand out boxes. <a href="#privacy">Your information</a></span></label>' +
+        '<label class="check" for="j-news"><input type="checkbox" id="j-news"><span>Send me Foodtogether news and offers too. <span class="muted">Optional. Unsubscribe any time.</span></span></label>' +
+        '<p class="form-error" id="j-err" hidden></p>' +
+        '<div><button class="btn go" type="submit" id="j-go">' + esc(h.status === 'full' ? 'Join the waitlist' : 'Join ' + h.name) + '</button></div>' +
+      '</form></section>';
+  };
+  function joinDone(h, name, res) {
+    var first = esc(name.split(' ')[0]);
+    if (res.status === 'waitlist') {
+      return doneView('Kia ora ' + first + ', you\'re on the waitlist.', '<p>We\'ve emailed you to confirm. We\'ll email again ' + (h.status === 'soon' ? 'when ' + esc(h.name) + ' opens.' : 'when a place comes up at ' + esc(h.name) + '.') + '</p>');
+    }
+    var next = h.ordering === 'coordinator'
+      ? '<p>This hub takes orders through its coordinator. We\'ve passed on your details, and they\'ll be in touch about ordering.</p>'
+      : h.orderUrl ? '<p>Orders for this week close <b>' + esc(h.orderBy || 'at the cut-off') + '</b>.</p>'
+      : '<p>We\'ll email you how to order when this hub\'s ordering opens.</p>';
+    var acts = (h.ordering !== 'coordinator' && h.orderUrl && (h.status === 'open' || h.status === 'full') ? '<a class="btn go" href="' + esc(h.orderUrl) + '">Order this week</a>' : '') +
+      '<a class="btn plain" href="#hub-' + esc(h.id) + '">Back to the hub</a>';
+    return doneView('Kia ora ' + first + ', you\'re in.', '<p>You\'re a member of ' + esc(h.name) + '. We\'ve emailed you the pick-up address and how it all works.</p>' + breakNote(h) + next, acts);
+  }
+
+  views.message = function (id) {
+    if (!DATA) return loadingView('the hub');
+    var h = hubById(id); if (!h || !h.canMessage) return notFound();
+    return '<p class="crumb"><a href="#hub-' + esc(h.id) + '">' + esc(h.name) + '</a> / Message the coordinator</p>' +
+      '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>Message the ' + esc(h.name) + ' coordinator</h1>' +
+        '<p>Your message goes to the hub\'s coordinator by email. They\'ll reply to the email address you give.</p></div>' +
+      '<form class="formcol" id="msg-form" novalidate>' + personFields('m', { phoneOptional: true }) +
+        '<div class="field"><label for="m-text">Message</label><textarea id="m-text" maxlength="2000"></textarea></div>' +
+        '<p class="form-error" id="m-err" hidden></p>' +
+        '<div><button class="btn go" type="submit" id="m-go">Send message</button></div></form></section>';
+  };
+
+  views.interest = function () {
+    var host = /host/.test(location.hash);
+    return '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>No hub near you yet?</h1><p>We open hubs where people ask for them. Leave your details and we\'ll email you when one opens nearby.</p><p>Know a school, church, marae or group that could host? <a href="#start">Here\'s how hosting works.</a></p></div>' +
+      '<form class="formcol" id="int-form" novalidate>' +
+        '<div class="field"><label for="i-name">Name</label><input id="i-name" type="text" autocomplete="name"></div>' +
+        '<div class="field"><label for="i-email">Email</label><input id="i-email" type="email" autocomplete="email"></div>' +
+        '<div class="two"><div class="field"><label for="i-suburb">Suburb or town</label><input id="i-suburb" type="text" autocomplete="address-level2"></div><div class="field"><label for="i-pc">Postcode</label><input id="i-pc" type="text" inputmode="numeric" autocomplete="postal-code"></div></div>' +
+        '<label class="check" for="i-host"><input type="checkbox" id="i-host"' + (host ? ' checked' : '') + '><span>I could help run a hub</span></label>' +
+        '<input class="hp" id="i-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+        '<p class="form-error" id="i-err" hidden></p>' +
+        '<div><button class="btn go" type="submit" id="i-go">Send</button></div></form></section>';
   };
 
   views.start = function () {
@@ -368,42 +566,111 @@
         '<li>Set-up covers training, equipment and admin, and costs about $1500 on average. We can help look for funding, or sponsor hubs in high-need areas.</li>' +
         '<li>New hubs run a 6-week trial, and then we look at how it\'s going together.</li>' +
         '<li>A hub breaks even at about 40 orders a week. Beyond that, the profit can go into growing the hub, or into a paid admin or delivery role.</li></ul>' +
-      '<p style="margin-top:10px">An online form for groups is coming. For now, email us and we\'ll set up a time to talk it through.</p>' +
-      '<div><a class="btn go" href="' + mail('Hosting a Foodtogether hub') + '">Email us about hosting</a></div></div></section>';
+      '<p style="margin-top:10px">Leave your details and we\'ll set up a time to talk it through, or email us.</p>' +
+      '<div class="actions"><a class="btn go" href="#interest-host">I could help run a hub</a><a class="btn plain" href="' + mail('Hosting a Foodtogether hub') + '">Email us</a></div></div></section>';
   };
-
-  views.soon = function () {
-    return '<section class="done"><h1>Hub listings are coming soon</h1>' +
-      '<p>Soon you\'ll be able to find a hub, join it and order your boxes here. Until then, order through <a href="https://foodtogether.co.nz">our current shop</a>, or email us your suburb and we\'ll tell you what\'s near you.</p>' +
-      '<div style="display:flex;gap:10px;flex-wrap:wrap"><a class="btn go" href="' + mail('Is there a hub near me?') + '">Email us</a><a class="btn plain" href="#home">Home</a></div></section>';
-  };
-  views.hubs = views.soon;
 
   views.faq = function () {
     var qa = [
-      ['Who can join?', 'Anyone. There\'s no eligibility test.'],
+      ['Who can join?', 'Anyone. There\'s no eligibility test. A few hubs are for their own school or community, and say so on their page.'],
       ['Do I have to order every week?', 'No. You choose each week.'],
+      ['How do I order?', 'It depends on the hub. At some, members order and pay on the hub\'s ordering page each week. At others, the coordinator takes everyone\'s orders. The hub\'s page says which, and your welcome email explains it.'],
       ['What\'s in the boxes?', 'Seasonal fruit and vege, bought in bulk from the market. What goes in changes each week with what\'s in season and what\'s good value.'],
       ['Do prices include GST?', 'Yes.'],
-      ['How do I order right now?', 'Through <a href="https://foodtogether.co.nz">our current shop</a>, until ordering moves to this site.']
+      ['Where do I pick up?', 'The page shows the suburb. We email you the address when you join, because some hubs are in people\'s homes.'],
+      ['How do I leave a hub?', 'Reply to any email from us, or email info@foodtogether.co.nz.']
     ];
     return '<section style="max-width:760px"><h1>Questions</h1><div style="margin-top:22px">' + qa.map(function (x) { return '<details><summary>' + x[0] + '</summary><p>' + x[1] + '</p></details>'; }).join('') + '</div></section>';
   };
 
-  function notFound() { return '<section class="done"><h1>Page not found</h1><div><a class="btn" href="#home">Home</a></div></section>'; }
+  views.privacy = function () {
+    return '<section style="max-width:760px;display:flex;flex-direction:column;gap:14px"><h1>Your information</h1>' +
+      '<p>When you join a hub we keep your name, email, phone, postcode, hub and orders, so we can run your hub.</p>' +
+      '<p>Your hub coordinator sees your name, email, phone and what you ordered, so they can pack and hand out boxes.</p>' +
+      '<p>We only send you news and offers if you ticked the box for them, and you can unsubscribe any time.</p>' +
+      '<p>We don\'t sell or share your details with anyone else. Email <a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a> to see, correct or delete them.</p></section>';
+  };
 
+  function notFound() { return '<section class="done"><h1>Page not found</h1><div><a class="btn" href="#hubs">Find a hub</a></div></section>'; }
+
+  // ---------- router ----------
+  var NEEDS_DATA = { hubs: 1, hub: 1, join: 1, message: 1 };
   function route() {
-    var name = (location.hash || '#home').slice(1).replace(/-.*$/, '');
-    // Links from the full design (#hub-x, #join-x, #order-x, #admin, #interest) land on "coming soon".
-    if (/^(hub|join|order|admin|interest|privacy)$/.test(name)) name = 'soon';
-    app.innerHTML = (views[name] || notFound)();
+    var hash = (location.hash || '#home').slice(1);
+    var m = hash.match(/^(hub|join|message)-([a-z0-9-]+)$/);
+    var name = m ? m[1] : hash.replace(/-.*$/, ''), arg = m ? m[2] : null;
+    if (name === 'soon' || name === 'order' || name === 'admin') name = 'hubs';
+    app.innerHTML = (views[name] || notFound)(arg);
     document.querySelectorAll('[data-nav]').forEach(function (a) {
-      if (a.getAttribute('data-nav') === name || (a.getAttribute('data-nav') === 'hubs' && name === 'soon')) a.setAttribute('aria-current', 'page');
-      else a.removeAttribute('aria-current');
+      var n = a.getAttribute('data-nav');
+      if (n === name || (n === 'hubs' && NEEDS_DATA[name])) a.setAttribute('aria-current', 'page'); else a.removeAttribute('aria-current');
     });
     window.scrollTo(0, 0);
+    if (NEEDS_DATA[name] && !DATA) {
+      loadHubs().then(function () { if ((location.hash || '#home').slice(1) === hash) route(); })
+        .catch(function () { app.innerHTML = failView(); });
+      return;
+    }
+    bind(name, arg);
   }
   window.addEventListener('hashchange', route);
+
+  function showErr(id, text) { var el = document.getElementById(id); el.textContent = text; el.hidden = false; }
+  function busy(btnId, on) { var b = document.getElementById(btnId); if (b) { b.disabled = on; b.setAttribute('aria-busy', on); } }
+  function submitTo(formId, errId, btnId, build, done) {
+    document.getElementById(formId).addEventListener('submit', function (e) {
+      e.preventDefault();
+      var body = build();
+      if (typeof body === 'string') { showErr(errId, body); return; }
+      busy(btnId, true);
+      send(body).then(function (res) {
+        busy(btnId, false);
+        if (!res || !res.ok) { showErr(errId, errorText(res && res.error)); return; }
+        app.innerHTML = done(res); window.scrollTo(0, 0);
+      }).catch(function () { busy(btnId, false); showErr(errId, errorText('')); });
+    });
+  }
+  function bind(name, arg) {
+    if (name === 'home') document.getElementById('home-search').addEventListener('submit', function (e) { e.preventDefault(); hubFilter.q = val('home-q'); hubFilter.market = 'All'; location.hash = 'hubs'; });
+    if (name === 'hubs' && DATA) {
+      renderHubList();
+      document.getElementById('hub-q').addEventListener('input', function (e) { hubFilter.q = e.target.value; renderHubList(); });
+      document.querySelectorAll('[data-market]').forEach(function (b) { b.addEventListener('click', function () { hubFilter.market = b.getAttribute('data-market'); document.querySelectorAll('[data-market]').forEach(function (x) { x.setAttribute('aria-pressed', x === b); }); renderHubList(); }); });
+    }
+    if (name === 'join' && document.getElementById('join-form')) {
+      var h = hubById(arg);
+      submitTo('join-form', 'j-err', 'j-go', function () {
+        var n = val('j-name'), em = val('j-email');
+        if (!n) return 'Add your name.';
+        if (!EMAIL_RE.test(em)) return 'That email address doesn\'t look right. Check for a typo.';
+        if (!checked('j-consent')) return errorText('consent');
+        store('ft-me', { name: n, email: em, phone: val('j-phone') });
+        return { action: 'join', hub: h.id, name: n, email: em, phone: val('j-phone'), postcode: val('j-pc'), consent: true, marketing: checked('j-news'), website: val('j-website') };
+      }, function (res) { return joinDone(h, val('j-name') || (store('ft-me') || {}).name || '', res); });
+    }
+    if (name === 'message' && document.getElementById('msg-form')) {
+      var hm = hubById(arg);
+      submitTo('msg-form', 'm-err', 'm-go', function () {
+        var n = val('m-name'), em = val('m-email'), t = val('m-text');
+        if (!n) return 'Add your name.';
+        if (!EMAIL_RE.test(em)) return 'That email address doesn\'t look right. Check for a typo. It\'s where the coordinator will reply.';
+        if (!t) return 'Write your message.';
+        store('ft-me', { name: n, email: em, phone: val('m-phone') });
+        return { action: 'message', hub: hm.id, name: n, email: em, phone: val('m-phone'), message: t, website: val('m-website') };
+      }, function () { return doneView('Sent.', '<p>Your message has gone to the ' + esc(hm.name) + ' coordinator. They\'ll reply to your email.</p>', '<a class="btn plain" href="#hub-' + esc(hm.id) + '">Back to the hub</a>'); });
+    }
+    if (name === 'interest') {
+      submitTo('int-form', 'i-err', 'i-go', function () {
+        var n = val('i-name'), em = val('i-email');
+        if (!n) return 'Add your name.';
+        if (!EMAIL_RE.test(em)) return 'That email address doesn\'t look right. Check for a typo.';
+        if (!val('i-suburb') && !val('i-pc')) return 'Add your suburb or postcode, so we know where to look.';
+        return { action: 'interest', name: n, email: em, suburb: val('i-suburb'), postcode: val('i-pc'), host: checked('i-host'), website: val('i-website') };
+      }, function () {
+        return doneView('Thanks. We\'ll be in touch.', '<p>We\'ll email you when a hub opens near you.' + (checked('i-host') ? ' Someone from Foodtogether will also get in touch about hosting.' : '') + '</p>', '<a class="btn plain" href="#home">Home</a>');
+      });
+    }
+  }
   document.documentElement.setAttribute('data-accent', 'green');
   route();
 })();
