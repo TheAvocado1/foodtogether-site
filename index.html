@@ -305,6 +305,13 @@
   .status.invite { color: var(--muted); }
   .status.invite::before { background: transparent; border: 1.5px solid currentColor; }
   .nav .btn.sm { padding: 7px 14px; }
+  /* A button waiting on the sheet: faded, a turning ring and words saying
+     what is happening (busy() in the script). */
+  .btn[aria-busy="true"] { opacity: 0.75; cursor: progress; gap: 9px; }
+  .spin { width: 1em; height: 1em; border: 2px solid currentColor; border-right-color: transparent; border-radius: 50%; animation: spin 0.8s linear infinite; flex: none; }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  @media (prefers-reduced-motion: reduce) { .spin { animation-duration: 2.4s; } }
+  .busy-note { margin-top: 8px; }
   .orderrows { margin-top: 18px; border-top: 2px solid var(--rule-strong); }
   .orderrow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 6px 20px; align-items: center; padding: 14px 4px; border-bottom: 1px solid var(--rule); }
   .weekbox { border-top: 2px solid var(--rule-strong); margin-top: 22px; padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
@@ -339,7 +346,7 @@
 </header>
 
 <div class="notice" role="note">
-  <div class="wrap"><b>Ordering is moving to this site hub by hub.</b> If your hub has an Order button here, order here. If not, keep ordering the way you do now. Questions: <a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a></div>
+  <div class="wrap">Welcome to the new Foodtogether site. Any questions or bugs please email <a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a></div>
 </div>
 
 <main id="app" class="wrap" tabindex="-1"></main>
@@ -363,6 +370,10 @@
 // signin / admin / extras / signout, src/32_hub_admin.js).
 (function () {
   var API = 'https://script.google.com/macros/s/AKfycbzZjvX1tUHByFik9rEMzmFhDGpGleWdnBAXdInP-2vdlTlaSGOhCGLLpMaXW0uMvyx-0w/exec';
+  // The fast copy on Cloudflare (cloudflare/worker.mjs, kept up to date by
+  // src/33_site_fast.js). Asked first for the reads; anything it can't answer
+  // (a 404, slow, down, or FAST empty) goes to Apps Script as before.
+  var FAST = '';
   var app = document.getElementById('app');
   var MAIL = 'mailto:info@foodtogether.co.nz';
   function mail(subject) { return MAIL + '?subject=' + encodeURIComponent(subject); }
@@ -373,6 +384,16 @@
   function store(k, v) { try { if (v === undefined) return JSON.parse(localStorage.getItem(k) || 'null'); localStorage.setItem(k, JSON.stringify(v)); } catch (e) { return null; } }
   var EMAIL_RE = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
+  function viaFast(path, opts) {
+    if (!FAST) return Promise.reject(new Error('no fast copy'));
+    var ctl = typeof AbortController === 'function' ? new AbortController() : null;
+    var timer = setTimeout(function () { if (ctl) ctl.abort(); }, 4000);
+    return fetch(FAST + path, ctl ? Object.assign({ signal: ctl.signal }, opts) : opts).then(function (r) {
+      clearTimeout(timer); if (!r.ok) throw new Error(r.status); return r.json();
+    }, function (e) { clearTimeout(timer); throw e; });
+  }
+  function getJson(url) { return fetch(url).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
+
   // ---------- data ----------
   var DATA = null, loading = null;
   function loadHubs() {
@@ -381,7 +402,7 @@
     var cached = null;
     try { cached = JSON.parse(sessionStorage.getItem('ft-hubs') || 'null'); } catch (e) {}
     if (cached && Date.now() - cached.at < 5 * 60 * 1000) { DATA = cached.data; return Promise.resolve(DATA); }
-    loading = fetch(API + '?api=hubs').then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }).then(function (d) {
+    loading = viaFast('/hubs').catch(function () { return getJson(API + '?api=hubs'); }).then(function (d) {
       DATA = d; loading = null;
       try { sessionStorage.setItem('ft-hubs', JSON.stringify({ at: Date.now(), data: d })); } catch (e) {}
       return d;
@@ -656,10 +677,15 @@
   // ---------- order (members order and pay each week) ----------
   // GET ?api=order&hub= (never cached: the window and boxes change), then
   // POST order / lookup. The server re-checks everything the page checks.
-  var ORDER = null, cart = {}, clockTimer = null;
+  var ORDER = null, cart = {}, clockTimer = null, orderLoading = null;
   function loadOrder(id) {
-    return fetch(API + '?api=order&hub=' + encodeURIComponent(id)).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
-      .then(function (d) { ORDER = { id: id, data: d, at: Date.now() }; return d; });
+    // One request per hub at a time: the hub page may already have asked.
+    if (orderLoading && orderLoading.id === id) return orderLoading.p;
+    var p = viaFast('/order?hub=' + encodeURIComponent(id)).catch(function () { return getJson(API + '?api=order&hub=' + encodeURIComponent(id)); })
+      .then(function (d) { ORDER = { id: id, data: d, at: Date.now() }; orderLoading = null; return d; })
+      .catch(function (e) { orderLoading = null; throw e; });
+    orderLoading = { id: id, p: p };
+    return p;
   }
   function when(ms, withTime) {
     var o = { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Pacific/Auckland' };
@@ -789,11 +815,20 @@
   var ADMIN = null, adminHub = '', adminTab = '', adminNote = '';
   function adminToken() { return store('ft-admin'); }
   function loadAdmin() {
-    return send({ action: 'admin', token: adminToken(), hub: adminHub }).then(function (res) {
-      if (!res || !res.ok) { if (res && res.error === 'signin') { store('ft-admin', null); adminNote = 'That sign-in link has run out, or you signed out. Ask for a new one below.'; } ADMIN = null; return res; }
-      ADMIN = { data: res, at: Date.now() }; adminHub = res.hub.id; return res;
+    var ask = { action: 'admin', token: adminToken(), hub: adminHub };
+    return viaFast('/admin', { method: 'POST', body: JSON.stringify(ask) }).catch(function () { return send(ask); }).then(function (res) {
+      if (!res || !res.ok) { if (res && res.error === 'signin') { dropAdmin(); adminNote = 'That sign-in link has run out, or you signed out. Ask for a new one below.'; } ADMIN = null; return res; }
+      keepAdmin(res); return res;
     });
   }
+  // The last copy of the hub's page stays on this device with the sign-in, so
+  // the page shows at once next time while a fresh copy loads. Signing out, or
+  // a sign-in that has run out, drops it.
+  function keepAdmin(res) {
+    ADMIN = { data: res, at: Date.now() }; adminHub = res.hub.id;
+    store('ft-admin-copy', { tok: adminToken(), hub: res.hub.id, data: res });
+  }
+  function dropAdmin() { store('ft-admin', null); store('ft-admin-copy', null); ADMIN = null; }
   function signInView() {
     return '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>Hub login</h1>' +
       '<p>For hub coordinators. Enter the email address we have for your hub, and we\'ll email you a link to your hub\'s page. There\'s no password: the link keeps you signed in on that device for 30 days.</p>' +
@@ -845,8 +880,7 @@
     if (adminTab === 'contents') {
       if (!d.contents.ready || !d.contents.sections.length) return waiting('Not ready yet.', 'This week\'s box contents show here once we\'ve approved them' + (d.contents.due ? ', usually ' + esc(d.contents.due) : '') + '.');
       return '<div style="display:flex;flex-direction:column;gap:18px;max-width:640px">' + d.contents.sections.map(function (s) {
-        return '<div><h3>' + esc(boxName(s.bundle)) + '</h3><ul style="margin:6px 0 0;padding-left:20px">' + s.products.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>'; }).join('') +
-        '<p class="note">The same contents are on the hub\'s public page and order page.</p></div>';
+        return '<div><h3>' + esc(boxName(s.bundle)) + '</h3><ul style="margin:6px 0 0;padding-left:20px">' + s.products.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>'; }).join('') + '</div>';
     }
     if (adminTab === 'members') {
       var ms = d.members, mem = ms.list.filter(function (m) { return m.status === 'Member'; }), wl = ms.list.filter(function (m) { return m.status === 'Waitlist'; });
@@ -855,19 +889,17 @@
       return '<p class="summary"><b>' + ms.count + '</b> member' + (ms.count === 1 ? '' : 's') + (ms.cap ? ', limit <b>' + ms.cap + '</b>' : '') + ', ' + (ms.waitlist ? '<b>' + ms.waitlist + '</b> on the waitlist' : 'nobody on the waitlist') + '.</p>' +
         (mem.length ? '<div class="tablewrap"><table class="ui">' + head + '<tbody>' + mem.map(row).join('') + '</tbody></table></div>' : '<p>No members yet.</p>') +
         (wl.length ? '<h3 style="margin-top:22px">Waitlist</h3><div class="tablewrap"><table class="ui"><thead><tr><th>Name</th><th>Phone</th><th>Email</th><th>Waiting since</th></tr></thead><tbody>' +
-          wl.map(function (m) { return '<tr><td>' + esc(m.name) + '</td><td>' + esc(m.phone) + '</td><td>' + esc(m.email) + '</td><td>' + esc(m.joined) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '') +
-        '<p class="note" style="margin-top:10px">Everyone on our list for this hub. Someone moving or leaving? Tell us with Contact us.</p>';
+          wl.map(function (m) { return '<tr><td>' + esc(m.name) + '</td><td>' + esc(m.phone) + '</td><td>' + esc(m.email) + '</td><td>' + esc(m.joined) + '</td></tr>'; }).join('') + '</tbody></table></div>' : '');
     }
     if (adminTab === 'contact') {
       return '<section class="hubtop" style="padding-top:0"><form class="formcol" id="ct-form" style="border-top:0;padding-top:0" novalidate>' +
-        '<p>Something wrong with an order, a delivery or an invoice? Tell us here. It comes straight to the Foodtogether team, with your hub on it.</p>' +
         '<div class="field"><label for="ct-about">What\'s it about?</label><select id="ct-about">' + (d.about || []).map(function (a) { return '<option>' + esc(a) + '</option>'; }).join('') + '</select></div>' +
         '<div class="field"><label for="ct-msg">Message</label><textarea id="ct-msg" rows="5" placeholder="e.g. Two crates of broccoli arrived damaged"></textarea></div>' +
         '<div class="field"><label for="ct-photo">Photo <span class="muted" style="font-weight:400">(optional, handy for damaged or missing produce)</span></label><input id="ct-photo" type="file" accept="image/*"></div>' +
         '<div class="field"><label for="ct-reply">Reply to</label><input id="ct-reply" type="email" autocomplete="email" value="' + esc(d.email || '') + '"></div>' +
         '<p class="form-error" id="ct-err" hidden></p>' +
         '<div><button class="btn go" type="submit" id="ct-go">Send message</button></div><p class="note" id="ct-done" hidden><b>Sent.</b> We\'ll reply to the address above, on weekdays.</p></form>' +
-        '<div style="display:flex;flex-direction:column;gap:10px"><h3>Or email us</h3><p style="user-select:all;font-weight:600">info@foodtogether.co.nz</p><p class="muted small">We reply on weekdays. If it\'s about today\'s delivery, say so at the start.</p></div></section>';
+        '<div style="display:flex;flex-direction:column;gap:10px"><h3>Or email us</h3><p style="user-select:all;font-weight:600">info@foodtogether.co.nz</p></div></section>';
     }
     if (adminTab === 'extras') {
       var x = d.extras;
@@ -921,7 +953,7 @@
     if (!ADMIN) return;
     document.getElementById('a-out').addEventListener('click', function () {
       send({ action: 'signout', token: adminToken() }).catch(function () {});
-      store('ft-admin', null); ADMIN = null; adminHub = ''; adminNote = 'You\'ve signed out.'; route();
+      dropAdmin(); adminHub = ''; adminNote = 'You\'ve signed out.'; route();
     });
     var sel = document.getElementById('a-hub');
     if (sel) sel.addEventListener('change', function () { adminHub = sel.value; adminTab = ''; ADMIN = null; route(); });
@@ -955,7 +987,7 @@
         send({ action: 'extras', token: adminToken(), hub: ADMIN.data.hub.id, chosen: chosen, note: val('ex-note') }).then(function (res) {
           busy('extras-confirm', false);
           if (!res || !res.ok) { showErr('ex-err', res && res.error === 'extras' ? 'The extras can\'t change any more: the order may have gone to the market. Email info@foodtogether.co.nz.' : errorText(res && res.error)); return; }
-          ADMIN = { data: res, at: Date.now() }; route();
+          keepAdmin(res); route();
         }).catch(function () { busy('extras-confirm', false); showErr('ex-err', errorText('')); });
       });
     }
@@ -971,10 +1003,27 @@
     var name = m ? m[1] : hash.replace(/-.*$/, ''), arg = m ? m[2] : null;
     // The emailed sign-in link: keep its token on this device, then drop it
     // from the address bar and the history.
-    if (name === 'signin') { store('ft-admin', arg); ADMIN = null; adminHub = ''; adminNote = ''; location.replace('#admin'); return; }
+    if (name === 'signin') { store('ft-admin-copy', null); store('ft-admin', arg); ADMIN = null; adminHub = ''; adminNote = ''; location.replace('#admin'); return; }
     if (name === 'soon') name = 'hubs';
     if (name === 'order' && !arg) name = 'orderpick';
     if (clockTimer) { clearInterval(clockTimer); clockTimer = null; }
+    if (name === 'admin' && adminToken() && !ADMIN) {
+      var copy = store('ft-admin-copy');
+      if (copy && copy.data && copy.tok === adminToken() && (!adminHub || copy.hub === adminHub)) {
+        // Show this device's last copy now; swap in the fresh one when it comes,
+        // unless they are typing (it shows on their next click instead).
+        ADMIN = { data: copy.data, at: Date.now() }; adminHub = copy.hub;
+        var shown = JSON.stringify(copy.data);
+        loadAdmin().then(function (res) {
+          // A sign-in that has run out shows Hub login; any other failure keeps the copy.
+          if (!res || !res.ok) { if (res && res.error === 'signin') route(); else if (!ADMIN) ADMIN = { data: copy.data, at: Date.now() }; return; }
+          if ((location.hash || '#home').slice(1) !== hash || JSON.stringify(res) === shown) return;
+          var a = document.activeElement;
+          if (a && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName)) return;
+          route();
+        }).catch(function () {});
+      }
+    }
     app.innerHTML = (views[name] || notFound)(arg);
     document.querySelectorAll('[data-nav]').forEach(function (a) {
       var n = a.getAttribute('data-nav');
@@ -996,6 +1045,8 @@
       return;
     }
     if (NEEDS_DATA[name] && !DATA) {
+      // A hub's page wants its boxes too: ask for both at once, not one after the other.
+      if (name === 'hub' && arg && !(ORDER && ORDER.id === arg)) loadOrder(arg).catch(function () {});
       loadHubs().then(function () { if ((location.hash || '#home').slice(1) === hash) route(); })
         .catch(function () { app.innerHTML = failView(); });
       return;
@@ -1005,7 +1056,30 @@
   window.addEventListener('hashchange', route);
 
   function showErr(id, text) { var el = document.getElementById(id); el.textContent = text; el.hidden = false; }
-  function busy(btnId, on) { var b = document.getElementById(btnId); if (b) { b.disabled = on; b.setAttribute('aria-busy', on); } }
+  // A waiting button says what it is doing; after 4 seconds a line under it
+  // asks the person to keep the page open (an order can take 10).
+  var BUSY_WORDS = { place: 'Placing order…', lookup: 'Looking…', 'j-go': 'Joining…', 'm-go': 'Sending…', 'i-go': 'Sending…', 'a-go': 'Sending link…', 'ct-go': 'Sending…', 'extras-confirm': 'Saving…' };
+  var busyTimer = null;
+  function busy(btnId, on) {
+    var b = document.getElementById(btnId);
+    clearTimeout(busyTimer); busyTimer = null;
+    var old = document.getElementById('busy-note'); if (old) old.parentNode.removeChild(old);
+    if (!b) return;
+    b.disabled = on; b.setAttribute('aria-busy', on);
+    if (on) {
+      if (b.getAttribute('data-label') === null) b.setAttribute('data-label', b.innerHTML);
+      var words = /^Save/.test(b.textContent) ? 'Saving…' : (BUSY_WORDS[btnId] || 'Saving…');
+      b.innerHTML = '<span class="spin" aria-hidden="true"></span>' + esc(words);
+      busyTimer = setTimeout(function () {
+        if (!b.isConnected || b.getAttribute('aria-busy') !== 'true') return;
+        var n = document.createElement('p'); n.className = 'note busy-note'; n.id = 'busy-note'; n.setAttribute('role', 'status');
+        n.textContent = 'Still saving. This can take up to 10 seconds, please keep this page open.';
+        b.insertAdjacentElement('afterend', n);
+      }, 4000);
+    } else if (b.getAttribute('data-label') !== null) {
+      b.innerHTML = b.getAttribute('data-label'); b.removeAttribute('data-label');
+    }
+  }
   function submitTo(formId, errId, btnId, build, done) {
     document.getElementById(formId).addEventListener('submit', function (e) {
       e.preventDefault();
