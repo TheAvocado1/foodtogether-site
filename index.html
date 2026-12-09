@@ -157,16 +157,16 @@
   :root[data-accent="mandarin"] { --accent: #f68121; --accent-text: #ad4f07; }
   @media (prefers-color-scheme: dark) {
     :root:not([data-theme="light"]) {
-      --bg: #0a2523; --tint: #0f312e; --fg: #eef5ef; --muted: #a8c2bb; --rule: #24514b; --rule-strong: #cfe0d8;
-      --accent-text: #9fd47f; --board: #123f3b; --board-fg: #f4f8f2; --board-muted: #a9c3bd;
-      --warn: #f0a65a; --bad: #f08a80; --focus: #7fb6de; --row-extras: #22324f; --row-addon: #3f3517; --cell-rule: #355f59; color-scheme: dark;
+      --bg: #11302d; --tint: #173b37; --fg: #eef5ef; --muted: #adc6bf; --rule: #2c5c55; --rule-strong: #cfe0d8;
+      --accent-text: #9fd47f; --board: #1a4843; --board-fg: #f4f8f2; --board-muted: #aec7c1;
+      --warn: #f0a65a; --bad: #f08a80; --focus: #7fb6de; --row-extras: #22324f; --row-addon: #3f3517; --cell-rule: #3d6862; color-scheme: dark;
     }
     :root:not([data-theme="light"])[data-accent="mandarin"] { --accent-text: #ffab62; }
   }
   :root[data-theme="dark"] {
-    --bg: #0a2523; --tint: #0f312e; --fg: #eef5ef; --muted: #a8c2bb; --rule: #24514b; --rule-strong: #cfe0d8;
-    --accent-text: #9fd47f; --board: #123f3b; --board-fg: #f4f8f2; --board-muted: #a9c3bd;
-    --warn: #f0a65a; --bad: #f08a80; --focus: #7fb6de; --row-extras: #22324f; --row-addon: #3f3517; --cell-rule: #355f59; color-scheme: dark;
+    --bg: #11302d; --tint: #173b37; --fg: #eef5ef; --muted: #adc6bf; --rule: #2c5c55; --rule-strong: #cfe0d8;
+    --accent-text: #9fd47f; --board: #1a4843; --board-fg: #f4f8f2; --board-muted: #aec7c1;
+    --warn: #f0a65a; --bad: #f08a80; --focus: #7fb6de; --row-extras: #22324f; --row-addon: #3f3517; --cell-rule: #3d6862; color-scheme: dark;
   }
   :root[data-theme="dark"][data-accent="mandarin"] { --accent-text: #ffab62; }
 
@@ -429,6 +429,13 @@
   .status.invite { color: var(--muted); }
   .status.invite::before { background: transparent; border: 1.5px solid currentColor; }
   .nav .btn.sm { padding: 7px 14px; }
+  /* Photos from the hubs (site/photos/). */
+  .photo { display: block; width: 100%; height: auto; border-radius: var(--r); object-fit: cover; background: var(--tint); }
+  .photo.wide { aspect-ratio: 16 / 7; object-position: 50% 45%; margin-top: 40px; }
+  .photo.side { aspect-ratio: 20 / 9; }
+  .photo.small { max-width: 280px; aspect-ratio: auto; }
+  .faqwrap { display: grid; grid-template-columns: minmax(0, 1fr) 240px; gap: 22px 48px; align-items: start; }
+  @media (max-width: 760px) { .photo.wide { aspect-ratio: 4 / 3; margin-top: 28px; } .faqwrap { grid-template-columns: minmax(0, 1fr); } .faqwrap .photo { max-width: 200px; } }
   /* A button waiting on the sheet: faded, a turning ring and words saying
      what is happening (busy() in the script). */
   .btn[aria-busy="true"] { opacity: 0.75; cursor: progress; gap: 9px; }
@@ -438,8 +445,12 @@
   .busy-note { margin-top: 8px; }
   .orderrows { margin-top: 18px; border-top: 2px solid var(--rule-strong); }
   .orderrow { display: grid; grid-template-columns: minmax(0, 1.4fr) minmax(0, 1fr) auto; gap: 6px 20px; align-items: center; padding: 14px 4px; border-bottom: 1px solid var(--rule); }
-  .weekbox { border-top: 2px solid var(--rule-strong); margin-top: 22px; padding-top: 14px; display: flex; flex-direction: column; gap: 10px; }
-  .weekbox ul { margin: 0; padding-left: 20px; }
+  .weekbox { border-top: 2px solid var(--rule-strong); margin-top: 40px; padding-top: 14px; display: flex; flex-direction: column; gap: 14px; }
+  .cgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(170px, 1fr)); gap: 20px 28px; align-items: start; }
+  .cgrid h3 { font-size: 1.0625rem; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
+  .cgrid ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: 0.9375rem; line-height: 1.45; }
+  .cgrid li { padding: 1px 0; }
+  @media (max-width: 760px) { .cgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; } }
   .packwrap { overflow-x: auto; }
   .packwrap p { margin: 18px 0 6px; }
   .adminbar select { max-width: 100%; }
@@ -622,8 +633,10 @@
       '<h1>Fresh fruit and vege boxes, picked up down the road.</h1>' +
       '<p class="lead">Foodtogether hubs are run by local groups in community houses, op shops, churches, schools and halls. The produce comes from the wholesale market, the hub\'s volunteers pack the boxes, and you collect yours on pick-up day.</p>' +
       '<form class="search" id="home-search" role="search"><label for="home-q" class="hp">Suburb, town or postcode</label><input id="home-q" type="search" placeholder="Your suburb, town or postcode"><button class="btn go" type="submit">Find a hub</button></form>' +
+      '<img class="photo wide" src="photos/hall-volunteer.webp" width="1400" height="933" alt="A volunteer in an Ask Me vest carries a leek past crates of produce in a community hall">' +
     '</section>' +
-    '<section class="block"><h2>How a week works</h2>' + howSteps() + '</section>' +
+    '<section class="block howcols"><div><h2>How a week works</h2>' + howSteps() + '</div>' +
+      '<img class="photo side" src="photos/packed-buckets.webp" width="800" height="360" loading="lazy" alt="Orders packed in buckets, with bananas and celery, ready for pick-up"></section>' +
     '<section class="pair block">' +
       '<div><h2>No hub near you?</h2><p>Tell us your suburb. When enough people in one area ask, we look for a group to host a hub there.</p><a class="btn plain" href="#interest">Leave your details</a></div>' +
       '<div><h2>Host a hub</h2><p>Community houses, op shops, churches, schools and halls host our hubs. We supply the produce, the training and the admin. The hub\'s volunteers pack the boxes for collection.</p><a class="btn plain" href="#start">How hosting works</a></div>' +
@@ -693,7 +706,7 @@
         (h.photo ? '<img src="' + esc(h.photo) + '" alt="" style="max-width:100%;border-radius:8px">' : '') +
         '<dl class="deflist">' + dl + '</dl>' + breakNote(h) + how +
         '<p class="small muted">Run this hub? <a href="#admin">Hub login</a></p></div>' +
-        '<div>' + boxes + '<div id="hub-week"></div></div></section>';
+        '<div>' + boxes + '</div></section><div id="hub-week"></div>';
   };
 
   views.join = function (id) {
@@ -757,6 +770,7 @@
   views.start = function () {
     return '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>Host a hub</h1>' +
       '<p>A hub is a weekly pick-up point run by a local group. It might be a community house, op shop, church, school or hall.</p>' +
+      '<img class="photo side" src="photos/church-hall-buckets.webp" width="1000" height="447" loading="lazy" alt="Orders packed into coloured buckets on tables in a church hall">' +
       '<h3 style="margin-top:10px">What it takes</h3><ul class="reqs">' +
         '<li>A team of at least 4 volunteers, for up to 3 hours on pack day. They get a koha of fresh produce for their help.</li>' +
         '<li>Space to set out up to 30 crates and pack the boxes.</li>' +
@@ -782,7 +796,8 @@
       ['Where do I pick up?', 'The page shows the suburb. We email you the address when you join, because some hubs are in people\'s homes.'],
       ['How do I leave a hub?', 'Reply to any email from us, or email info@foodtogether.co.nz.']
     ];
-    return '<section style="max-width:760px"><h1>Questions</h1><div style="margin-top:22px">' + qa.map(function (x) { return '<details><summary>' + x[0] + '</summary><p>' + x[1] + '</p></details>'; }).join('') + '</div></section>';
+    return '<section><h1>Questions</h1><div class="faqwrap" style="margin-top:22px"><div>' + qa.map(function (x) { return '<details><summary>' + x[0] + '</summary><p>' + x[1] + '</p></details>'; }).join('') + '</div>' +
+      '<img class="photo small" src="photos/heart-potato.webp" width="600" height="520" loading="lazy" alt="A heart-shaped potato held in a hand at a hub"></div></section>';
   };
 
   views.privacy = function () {
@@ -799,9 +814,13 @@
   function weekContents(d) {
     var withC = (d && d.ok && d.boxes || []).filter(function (b) { return b.contents && b.contents.length; });
     if (!withC.length) return '';
-    return '<div class="weekbox"><h2>In this week\'s boxes</h2>' + withC.map(function (b) {
-      return '<div><h3>' + esc(b.name) + '</h3><ul>' + b.contents.map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>'; }).join('') +
+    return '<div class="weekbox"><h2>In this week\'s boxes</h2>' + contentsGrid(withC.map(function (b) { return [b.name, b.contents]; })) +
       '<p class="note">The plan for this week. An item may change if supply does.</p></div>';
+  }
+  // Boxes side by side, each a short list: many boxes stay on one screen.
+  function contentsGrid(list) {
+    return '<div class="cgrid">' + list.map(function (x) {
+      return '<div><h3>' + esc(x[0]) + '</h3><ul>' + x[1].map(function (c) { return '<li>' + esc(c) + '</li>'; }).join('') + '</ul></div>'; }).join('') + '</div>';
   }
 
   // ---------- order: choose your hub ----------
@@ -1026,8 +1045,7 @@
     }
     if (adminTab === 'contents') {
       if (!d.contents.ready || !d.contents.sections.length) return waiting('Not ready yet.', 'This week\'s box contents show here once we\'ve approved them' + (d.contents.due ? ', usually ' + esc(d.contents.due) : '') + '.');
-      return '<div style="display:flex;flex-direction:column;gap:18px;max-width:640px">' + d.contents.sections.map(function (s) {
-        return '<div><h3>' + esc(boxName(s.bundle)) + '</h3><ul style="margin:6px 0 0;padding-left:20px">' + s.products.map(function (p) { return '<li>' + esc(p) + '</li>'; }).join('') + '</ul></div>'; }).join('') + '</div>';
+      return contentsGrid(d.contents.sections.map(function (s) { return [boxName(s.bundle), s.products]; }));
     }
     if (adminTab === 'members') {
       var ms = d.members, mem = ms.list.filter(function (m) { return m.status === 'Member'; }), wl = ms.list.filter(function (m) { return m.status === 'Waitlist'; });
