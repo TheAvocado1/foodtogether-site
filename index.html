@@ -413,6 +413,14 @@
   /* hidden always hides, even where an inline style sets display (the
      "Change it" box showed its fields before it was opened). */
   [hidden] { display: none !important; }
+  /* The announcement (notice bar > More information). */
+  #news { max-width: min(620px, calc(100vw - 32px)); max-height: calc(100vh - 48px); overflow-y: auto; border: 0; border-radius: var(--r); padding: 28px 28px 24px; color: var(--fg); background: var(--bg); box-shadow: 0 10px 40px rgba(0, 0, 0, 0.25); }
+  #news::backdrop { background: rgba(6, 58, 56, 0.45); }
+  #news h2 { margin-bottom: 14px; }
+  #news p, #news ol { margin: 0 0 12px; }
+  #news ol { padding-left: 22px; display: flex; flex-direction: column; gap: 6px; }
+  #news .actions { margin-top: 18px; }
+  .notice .linkish { font-size: inherit; }
   /* The hub list: the heading row and the hub rows share one set of columns,
      so they line up whatever a hub's status says (the last column was "auto",
      sized by its own text in each row). */
@@ -462,8 +470,26 @@
 </header>
 
 <div class="notice" role="note">
-  <div class="wrap">Welcome to the new Foodtogether site. Any questions or bugs please email <a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a></div>
+  <div class="wrap">Welcome to the new Foodtogether website! <button class="linkish" type="button" id="news-open" aria-haspopup="dialog">More information</button></div>
 </div>
+
+<!-- The announcement behind the notice bar (the same text went to the mailing lists, Kate 9 Dec 2026). -->
+<dialog id="news" aria-labelledby="news-title">
+  <h2 id="news-title" tabindex="-1" autofocus style="outline:none">Our new website</h2>
+  <p>Kia ora,</p>
+  <p>Foodtogether has a new website for finding and joining a hub! You can find it at the same url: foodtogether.co.nz. We've made this change to keep costs down by removing the cuts that Shopify takes from every order, which allows us to up the target costs on the boxes and add more fruits and vegetables.</p>
+  <p>You can find your hub, join its mailing list, and order your normal boxes starting with the orders that will be delivered next week.</p>
+  <p>The ordering process should remain largely the same, apart from the payments. To order a box:</p>
+  <ol>
+    <li>Choose your boxes on your hub's page before the cut-off.</li>
+    <li>Pay by internet banking, using the reference you're given. It stays your reference every week.</li>
+    <li>Collect your box on pick-up day at the normal time and place.</li>
+  </ol>
+  <p>You don't need an account or password: you order with your email address. We only buy boxes that are paid for by the cut-off, so please pay before then. To change an order, order again with the same email before the cut-off.</p>
+  <p>If you have any questions or something isn't working please email <a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a>.</p>
+  <p>Thanks,<br>Foodtogether</p>
+  <div class="actions"><a class="btn go" href="#hubs" id="news-hubs">Find your hub</a><button class="btn plain" type="button" id="news-close">Close</button></div>
+</dialog>
 
 <main id="app" class="wrap" tabindex="-1"></main>
 
@@ -594,13 +620,13 @@
     return '' +
     '<section class="hero">' +
       '<h1>Fresh fruit and vege boxes, picked up down the road.</h1>' +
-      '<p class="lead">Foodtogether hubs are run by local groups: churches, schools, community houses and neighbours. We buy in bulk from the market, the hub\'s volunteers pack the boxes, and you collect yours on pick-up day. Buying together keeps the price down.</p>' +
+      '<p class="lead">Foodtogether hubs are run by local groups in community houses, op shops, churches, schools and halls. The produce comes from the wholesale market, the hub\'s volunteers pack the boxes, and you collect yours on pick-up day.</p>' +
       '<form class="search" id="home-search" role="search"><label for="home-q" class="hp">Suburb, town or postcode</label><input id="home-q" type="search" placeholder="Your suburb, town or postcode"><button class="btn go" type="submit">Find a hub</button></form>' +
     '</section>' +
     '<section class="block"><h2>How a week works</h2>' + howSteps() + '</section>' +
     '<section class="pair block">' +
       '<div><h2>No hub near you?</h2><p>Tell us your suburb. When enough people in one area ask, we look for a group to host a hub there.</p><a class="btn plain" href="#interest">Leave your details</a></div>' +
-      '<div><h2>Host a hub</h2><p>Churches, schools, marae, community centres and groups of neighbours run our hubs. We buy the food and plan the boxes. You give people a place to collect it.</p><a class="btn plain" href="#start">How hosting works</a></div>' +
+      '<div><h2>Host a hub</h2><p>Community houses, op shops, churches, schools and halls host our hubs. We supply the produce, the training and the admin. The hub\'s volunteers pack the boxes for collection.</p><a class="btn plain" href="#start">How hosting works</a></div>' +
     '</section>' +
     '<section class="block"><h2>Who we are</h2><p style="margin-top:12px">Foodtogether is a licensed brand of the social enterprise Do More Good Ltd, which has been helping New Zealanders get affordable fruit and vegetables for over 25 years. We give communities the support, compliance and logistics to run produce co-ops and pop-ups, so families can buy fresh food together for less.</p></section>';
   };
@@ -717,7 +743,7 @@
 
   views.interest = function () {
     var host = /host/.test(location.hash);
-    return '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>No hub near you yet?</h1><p>We open hubs where people ask for them. Leave your details and we\'ll email you when one opens nearby.</p><p>Know a school, church, marae or group that could host? <a href="#start">Here\'s how hosting works.</a></p></div>' +
+    return '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>No hub near you yet?</h1><p>We open hubs where people ask for them. Leave your details and we\'ll email you when one opens nearby.</p><p>Know a church, school, community house or group that could host? <a href="#start">Here\'s how hosting works.</a></p></div>' +
       '<form class="formcol" id="int-form" novalidate>' +
         '<div class="field"><label for="i-name">Name</label><input id="i-name" type="text" autocomplete="name"></div>' +
         '<div class="field"><label for="i-email">Email</label><input id="i-email" type="email" autocomplete="email"></div>' +
@@ -730,11 +756,12 @@
 
   views.start = function () {
     return '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>Host a hub</h1>' +
-      '<p>A hub is a weekly pick-up point run by a local group. It might be a community house, op shop, church, school, hall or marae.</p>' +
+      '<p>A hub is a weekly pick-up point run by a local group. It might be a community house, op shop, church, school or hall.</p>' +
       '<h3 style="margin-top:10px">What it takes</h3><ul class="reqs">' +
         '<li>A team of at least 4 volunteers, for up to 3 hours on pack day. They get a koha of fresh produce for their help.</li>' +
         '<li>Space to set out up to 30 crates and pack the boxes.</li>' +
-        '<li>A secure, easy-to-reach place for people to collect their orders.</li></ul>' +
+        '<li>A secure, easy-to-reach place for people to collect their orders.</li>' +
+        '<li>About 50 people nearby signed up, for about 30 orders a week to start.</li></ul>' +
       '<h3 style="margin-top:10px">Getting started</h3><ul class="reqs">' +
         '<li>Set-up covers training, equipment and admin, and costs about $1500 on average. We can help look for funding, or sponsor hubs in high-need areas.</li>' +
         '<li>New hubs run a 6-week trial, and then we look at how it\'s going together.</li>' +
@@ -748,7 +775,9 @@
       ['Who can join?', 'Anyone. There\'s no eligibility test. A few hubs are for their own school or community, and say so on their page.'],
       ['Do I have to order every week?', 'No. You choose each week.'],
       ['How do I order?', 'It depends on the hub. At some, members order and pay on the hub\'s ordering page each week. At others, the coordinator takes everyone\'s orders. The hub\'s page says which, and your welcome email explains it.'],
-      ['What\'s in the boxes?', 'Seasonal fruit and vege, bought in bulk from the market. What goes in changes each week with what\'s in season and what\'s good value.'],
+      ['What\'s in the boxes?', 'Seasonal fruit and vege from the wholesale market. What goes in changes each week. Some hubs show the week\'s contents on their page.'],
+      ['Which box size?', 'Where a hub has them, the Māra box suits 1 to 2 people, the Kai box 2 to 3, and the Whānau box 3 to 4.'],
+      ['What if I can\'t collect my order?', 'Tell your hub coordinator: you can message them from the hub\'s page. Orders that aren\'t collected are given to a food bank.'],
       ['Do prices include GST?', 'Yes.'],
       ['Where do I pick up?', 'The page shows the suburb. We email you the address when you join, because some hubs are in people\'s homes.'],
       ['How do I leave a hub?', 'Reply to any email from us, or email info@foodtogether.co.nz.']
@@ -983,7 +1012,7 @@
         (w.orders.length ? '<div class="tablewrap"><table class="ui"><thead><tr><th>Name</th><th>Payment</th><th>Boxes</th><th>Reference</th><th class="r">Amount</th><th>Phone</th></tr></thead><tbody>' +
           w.orders.map(function (o) { return '<tr><td>' + esc(o.name) + '</td><td>' + (o.paid ? '<span class="paid">Paid</span>' : '<span class="unpaid">Not yet</span>') + '</td><td>' + boxesText(o.boxes) + '</td><td>' + esc(o.reference) + '</td><td class="r">' + money(o.amount) + '</td><td>' + esc(o.phone) + '</td></tr>'; }).join('') +
           '</tbody><tfoot><tr><td colspan="2">Paid boxes</td><td>' + (boxesText(totals) || '—') + '</td><td></td><td class="r">' + money(paidMoney) + '</td><td></td></tr></tfoot></table></div>' : '') +
-        '<p class="note" style="margin-top:10px">Only paid orders are bought. We match payments by reference, usually within a day of them reaching the bank.</p>';
+        '<p class="note" style="margin-top:10px">Only paid orders are bought. We match payments to orders by their reference.</p>';
     }
     if (adminTab === 'pack') {
       if (!d.pack.ready) return waiting('Not ready yet.', 'The packing list shows here once we\'ve checked and approved this week\'s order' + (d.pack.due ? ', by ' + esc(d.pack.due) : '') + '. It\'s emailed to you as well.');
@@ -1174,6 +1203,20 @@
     bind(name, arg);
   }
   window.addEventListener('hashchange', route);
+  (function () {
+    var d = document.getElementById('news'), open = document.getElementById('news-open');
+    if (!d || !open) return;
+    if (typeof d.showModal !== 'function') { open.hidden = true; return; }
+    open.addEventListener('click', function () { d.showModal(); d.scrollTop = 0; document.getElementById('news-title').focus(); });
+    document.getElementById('news-close').addEventListener('click', function () { d.close(); });
+    document.getElementById('news-hubs').addEventListener('click', function () { d.close(); });
+    // Only a click OUTSIDE the box (on the dimmed page): its padding is the dialog too.
+    d.addEventListener('click', function (e) {
+      if (e.target !== d) return;
+      var r = d.getBoundingClientRect();
+      if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) d.close();
+    });
+  })();
 
   function showErr(id, text) { var el = document.getElementById(id); el.textContent = text; el.hidden = false; }
   // A waiting button says what it is doing; after 4 seconds a line under it
