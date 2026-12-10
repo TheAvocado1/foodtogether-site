@@ -910,7 +910,7 @@
       notyet: ['Ordering hasn\'t started at ' + esc(d.hub.name) + ' yet', '<p>We\'ll email members when it does.</p>'],
       paused: [esc(d.hub.name) + ' isn\'t taking orders right now', '<p>We\'ll email members when it starts again.</p>'],
       'break': [esc(d.hub.name) + ' is on a break', '<p>' + (d.hub.back ? 'It\'s back from <b>' + esc(d.hub.back) + '</b>. ' : '') + 'We\'ll email members before ordering opens again.</p>'],
-      closed: ['Orders for this week have closed', '<p>' + (d.window ? 'Ordering opens again <b>' + esc(when(d.window.opensAtMs, true)) + '</b>' + (d.window.closesAtMs ? ' and closes ' + esc(when(d.window.closesAtMs, true)) : '') + '.' : '') + ' Already ordered? Your confirmation email has your reference and the bank details.</p>']
+      closed: [d.window ? 'Ordering opens ' + esc(when(d.window.opensAtMs, true)) : 'Ordering is closed right now', '<p>' + (d.window && d.window.closesAtMs ? 'Orders close <b>' + esc(when(d.window.closesAtMs, true)) + '</b>. ' : '') + 'Already ordered? Your confirmation email has your reference and the bank details.</p>']
     })[d.closed] || ['Ordering isn\'t ready yet', '<p>This week\'s boxes aren\'t up yet. Check back soon, or email <a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a>.</p>'];
     return orderCrumb(d) + '<section class="done"><h1>' + t[0] + '</h1>' + t[1] + back + '</section>';
   }
