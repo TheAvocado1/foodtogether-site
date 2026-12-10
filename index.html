@@ -450,6 +450,15 @@
   .cgrid h3 { font-size: 1.0625rem; padding-bottom: 4px; border-bottom: 1px solid var(--rule); }
   .cgrid ul { margin: 6px 0 0; padding: 0; list-style: none; font-size: 0.9375rem; line-height: 1.45; }
   .cgrid li { padding: 1px 0; }
+  .resources { max-width: 760px; display: flex; flex-direction: column; gap: 10px; }
+  .resources section { border-top: 1px solid var(--rule); padding-top: 18px; margin-top: 14px; display: flex; flex-direction: column; gap: 12px; }
+  .resources ul { margin: 0; padding-left: 20px; }
+  .resources .rpair { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px; align-items: start; }
+  .resources .rpair a { display: block; }
+  .resources .rside { display: grid; grid-template-columns: minmax(0, 1fr) 200px; gap: 20px; align-items: start; }
+  .resources .rside > div { display: flex; flex-direction: column; gap: 12px; }
+  .resources .packshot { background: #fff; max-width: 260px; }
+  @media (max-width: 560px) { .resources .rside { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 760px) { .cgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; } }
   .packwrap { overflow-x: auto; }
   .packwrap p { margin: 18px 0 6px; }
@@ -512,7 +521,7 @@
 </footer>
 
 <script>
-// hubs.foodtogether.co.nz. Hubs come from the Hubs tab of the Foodtogether
+// foodtogether.co.nz. Hubs come from the Hubs tab of the Foodtogether
 // spreadsheet (GET ?api=hubs, cached there 10 minutes); joining, "no hub near
 // me" and messages to a coordinator are POSTed to the same web app, which
 // writes the People tab and sends the emails (src/29_site_api.js). A hub's
@@ -817,6 +826,39 @@
     return '<div class="weekbox"><h2>In this week\'s boxes</h2>' + contentsGrid(withC.map(function (b) { return [b.name, b.contents]; })) +
       '<p class="note">The plan for this week. An item may change if supply does.</p></div>';
   }
+  // Hub login > Resources: news for hubs running their own fruit and vege
+  // "store". MG's email of 2 Dec 2026, in its own words; the pictures are its
+  // own (site/photos/mg-*.webp). Only the "contact your MG Rep" lines are left
+  // out: hubs order through Foodtogether.
+  var RESOURCES = (function () {
+    var img = function (f, w, h, alt, cls) { return '<img class="photo' + (cls ? ' ' + cls : '') + '" src="photos/' + f + '" width="' + w + '" height="' + h + '" loading="lazy" alt="' + alt + '">'; };
+    return '<div class="resources">' +
+      '<p class="muted small">From MG, 2 December 2026</p>' +
+      '<h2>News from MG Group: Product Features &amp; Updates</h2>' +
+      '<section><h3>Summer Has Arrived: Get Ready for Peak Seasonal Produce</h3>' +
+        img('mg-summer-fruit.webp', 900, 633, 'Strawberries, cherries, blueberries, blackberries, grapes and peaches') +
+        '<p>Nothing signals the start of summer, and the countdown to Christmas, quite like the arrival of fresh, vibrant summerfruit and new-season veges. With <b>berryfruit and crisp asparagus</b> already in full swing, and the first waves of <b>cherries, peaches, nectarines, apricots, plums, sweetcorn, and fresh peas</b> hitting the floor now or rolling in over the coming weeks, it’s the perfect time to make your produce department the ultimate seasonal destination.</p>' +
+        '<p>By giving these hero lines front and centre placement with bold, abundant displays, you aren’t just selling produce, you’re creating an exciting in-store experience that sparks impulse buys and gets shoppers straight into the summer and festive spirit. Let’s make the most of the season by bringing colour, freshness, and the unmistakable taste of a Kiwi Christmas right to the front of your store!</p></section>' +
+      '<section><h3>Calypso Mangoes Are Here!</h3>' +
+        '<p>Sweet, juicy, and Aussie-grown: everyone’s favourite mango has officially arrived and is available now. Loved across New Zealand, these golden beauties are set to be a massive hit this season.</p>' +
+        '<p>Check out the Calypso guide below for product details, storage tips, and more.</p>' +
+        '<div class="rpair">' +
+          '<a href="photos/mg-calypso-guide-1.webp" target="_blank" rel="noopener">' + img('mg-calypso-guide-1.webp', 1100, 1550, 'Calypso mango retailer information: Australian grown, loved by New Zealanders. Why shoppers love Calypso: sweet and juicy, refreshing tropical flavour, smooth and creamy flesh, no stringy fibres, easy to cut and eat, more mango, less seed.') + '</a>' +
+          '<a href="photos/mg-calypso-guide-2.webp" target="_blank" rel="noopener">' + img('mg-calypso-guide-2.webp', 1100, 1549, 'Calypso storage and handling: always display your mangoes in their original Calypso carton; avoid stacking mangoes on top of each other; never refrigerate your Calypso mangoes; work your stock frequently. Ripeness guide: stage 1, firmer and less sweet, pale yellow with a light blush, for salads and savoury dishes; stage 2, sweet and juicy, golden yellow with a deeper blush, slight give when gently squeezed, for snacking and desserts.') + '</a>' +
+        '</div><p class="note">Tap a guide to open it full size.</p></section>' +
+      '<section><h3>Have You Spotted the New-Look First Fresh Prepack Tags?</h3>' +
+        '<p>First Fresh has rolled out vibrant purple and orange prepack tags across its citrus range, giving your produce display a brighter, more modern look. Designed to pop on the shelf, this refreshed branding makes First Fresh citrus instantly recognisable to your shoppers.</p>' +
+        '<p>Prepacks remain a go-to choice for customers looking for convenience and value. By pairing quality fruit with eye-catching tags, First Fresh is helping you draw attention to your citrus section and drive more grab-and-go sales.</p>' +
+        '<p>Look out for the new tags across their prepack range, including:</p>' +
+        '<ul><li>Navel Oranges</li><li>Lemons</li><li>Tangelos</li><li>Encore Mandarins</li></ul>' +
+        '<div class="rpair">' + img('mg-first-fresh-lemons.webp', 500, 475, 'A bag of lemons with the new purple First Fresh tag', 'packshot') + img('mg-first-fresh-oranges.webp', 500, 448, 'A bag of oranges with the new purple First Fresh tag', 'packshot') + '</div></section>' +
+      '<section><h3>‘Summer Kiss’ Arriving Now as Navel Season Winds Down</h3>' +
+        '<div class="rside"><div>' +
+        '<p>As Gisborne Navel volumes taper off over the next few weeks, our 2026 Summer Kiss harvest is officially underway.</p>' +
+        '<p>Grown right here in Gisborne, Summer Kiss is a low-seeded, high-juice orange that balances sweetness with a refreshing zing, making it ideal for both fresh snacking and juicing. It’s already built a loyal following and offers a seamless transition to keep premium New Zealand-grown oranges on your shelves through the warmer months.</p></div>' +
+        img('mg-summer-kiss.webp', 444, 469, 'A bag of Summer Kiss oranges with its blue tag', 'packshot') + '</div></section>' +
+    '</div>';
+  })();
   // Boxes side by side, each a short list: many boxes stay on one screen.
   function contentsGrid(list) {
     return '<div class="cgrid">' + list.map(function (x) {
@@ -1008,7 +1050,7 @@
     if (!adminToken() || !ADMIN) return adminToken() ? loadingView('your hub') : signInView();
     var d = ADMIN.data, h = d.hub;
     var tabs = (h.members ? [['week', 'This week']] : []).concat([['pack', 'Packing list']], d.extras ? [['extras', 'Extras']] : [], [['contents', 'Contents']],
-      d.members ? [['members', 'Members']] : [], [['contact', 'Contact us']]);
+      d.members ? [['members', 'Members']] : [], [['resources', 'Resources']], [['contact', 'Contact us']]);
     if (!tabs.some(function (t) { return t[0] === adminTab; })) adminTab = tabs[0][0];
     var pick = d.hubs.length > 1 ? '<div class="field" style="min-width:min(100%,260px)"><label for="a-hub">Hub</label><select id="a-hub">' +
       d.hubs.map(function (x) { return '<option value="' + esc(x.id) + '"' + (x.id === h.id ? ' selected' : '') + '>' + esc(x.name + (x.name !== x.code ? ' (' + x.code + ')' : '')) + '</option>'; }).join('') + '</select></div>' : '';
@@ -1047,6 +1089,7 @@
       if (!d.contents.ready || !d.contents.sections.length) return waiting('Not ready yet.', 'This week\'s box contents show here once we\'ve approved them' + (d.contents.due ? ', usually ' + esc(d.contents.due) : '') + '.');
       return contentsGrid(d.contents.sections.map(function (s) { return [boxName(s.bundle), s.products]; }));
     }
+    if (adminTab === 'resources') return RESOURCES;
     if (adminTab === 'members') {
       var ms = d.members, mem = ms.list.filter(function (m) { return m.status === 'Member'; }), wl = ms.list.filter(function (m) { return m.status === 'Waitlist'; });
       var row = function (m) { return '<tr><td>' + esc(m.name) + '</td><td>' + esc(m.phone) + '</td><td>' + esc(m.email) + '</td><td>' + esc(m.joined) + '</td><td>' + (d.hub.members ? (m.thisWeek ? 'Yes' : '<span class="muted">No</span>') : esc(m.lastOrdered)) + '</td></tr>'; };
