@@ -460,6 +460,17 @@
   .resources .packshot { background: #fff; max-width: 260px; }
   @media (max-width: 560px) { .resources .rside { grid-template-columns: minmax(0, 1fr); } }
   @media (max-width: 760px) { .cgrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px 20px; } }
+  /* Organic / spray-free: purple (12 Dec 2026). Used only on its own section and page. */
+  :root { --organic: #6b3fa0; --organic-text: #5b2f8f; --on-organic: #ffffff; }
+  @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) { --organic: #b896e6; --organic-text: #cdb2f0; --on-organic: #1b1230; } }
+  :root[data-theme="dark"] { --organic: #b896e6; --organic-text: #cdb2f0; --on-organic: #1b1230; }
+  .btn.purple { background: var(--organic); border-color: var(--organic); color: var(--on-organic); }
+  .btn.purple:hover { filter: brightness(0.95); background: var(--organic); border-color: var(--organic); color: var(--on-organic); }
+  .organic h2, .organic h1 { color: var(--organic-text); }
+  .organic .formcol { border-top-color: var(--organic); }
+  .organic .check input { accent-color: var(--organic); }
+  .pair > div.organic { box-shadow: inset 0 4px 0 var(--organic); padding-top: 26px; }
+  .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
   .packwrap { overflow-x: auto; }
   .packwrap p { margin: 18px 0 6px; }
   .adminbar select { max-width: 100%; }
@@ -482,7 +493,7 @@
     <nav class="nav" aria-label="Main">
       <a href="#hubs" data-nav="hubs">Find a hub</a>
       <a href="#how" data-nav="how">How it works</a>
-      <a href="#start" data-nav="start">Host a hub</a>
+      <a href="#start" data-nav="start">Start a hub</a>
       <a href="#admin" data-nav="admin">Hub login</a>
       <a class="btn go sm" href="#order" data-nav="order">Order</a>
     </nav>
@@ -516,7 +527,7 @@
 <footer>
   <div class="wrap">
     <div><b style="color:var(--fg)">Foodtogether Aotearoa</b><br><a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a></div>
-    <nav aria-label="Footer"><a href="#faq">Questions</a><a href="#privacy">Your information</a><a href="#start">Host a hub</a><a href="#admin">Hub login</a></nav>
+    <nav aria-label="Footer"><a href="#faq">Questions</a><a href="#privacy">Your information</a><a href="#start">Start a hub</a><a href="#organic">Organic</a><a href="#flowers">Flowers</a><a href="#admin">Hub login</a></nav>
   </div>
 </footer>
 
@@ -647,10 +658,16 @@
     '<section class="block howcols"><div><h2>How a week works</h2>' + howSteps() + '</div>' +
       '<img class="photo side" src="photos/packed-buckets.webp" width="800" height="360" loading="lazy" alt="Orders packed in buckets, with bananas and celery, ready for pick-up"></section>' +
     '<section class="pair block">' +
-      '<div><h2>No hub near you?</h2><p>Tell us your suburb. When enough people in one area ask, we look for a group to host a hub there.</p><a class="btn plain" href="#interest">Leave your details</a></div>' +
-      '<div><h2>Host a hub</h2><p>Community houses, op shops, churches, schools and halls host our hubs. We supply the produce, the training and the admin. The hub\'s volunteers pack the boxes for collection.</p><a class="btn plain" href="#start">How hosting works</a></div>' +
+      '<div><h2>No hub near you yet?</h2><p>Hubs start where people ask for them. Tell us your suburb and we\'ll let you know as soon as one opens nearby.</p><a class="btn plain" href="#interest">Leave your details</a></div>' +
+      '<div><h2>Start a hub</h2><p>Thinking about starting a hub, or just want to hear more? We\'d love to hear from you. Community houses, op shops, churches, schools and halls run our hubs, and we supply the produce, the training and the admin. Start-up costs have the option of sponsorship.</p><a class="btn plain" href="#start">Find out more</a></div>' +
     '</section>' +
-    '<section class="block"><h2>Who we are</h2><p style="margin-top:12px">Foodtogether is a licensed brand of the social enterprise Do More Good Ltd, which has been helping New Zealanders get affordable fruit and vegetables for over 25 years. We give communities the support, compliance and logistics to run produce co-ops and pop-ups, so families can buy fresh food together for less.</p></section>';
+    '<section class="pair block">' +
+      '<div class="organic"><h2>Organic and spray-free</h2><p>We\'re planning an organic and spray-free option for the new year. Want one near you, or keen to start an organic hub? Let us know.</p><a class="btn purple" href="#organic">I\'m interested</a></div>' +
+      '<div><h2>Flowers with your box</h2><p>We\'re looking at adding fresh New Zealand flowers you can order with your box, delivered with your fruit and vege. Would you buy them? Tell us.</p><a class="btn plain" href="#flowers">I\'m interested</a></div>' +
+    '</section>' +
+    '<section class="block"><h2>Who we are</h2>' +
+      '<p style="margin-top:12px">Foodtogether is a licensed brand of the social enterprise Do More Good Ltd, which has been helping New Zealanders get affordable fruit and vegetables for over 25 years. We give communities the support, compliance and logistics to run produce co-ops and pop-ups, so families can buy fresh food together for less.</p>' +
+      '<p style="margin-top:12px">Foodtogether buys high-quality fruit and vege straight from the wholesale markets. We keep things deliberately low-tech, so more of what you pay goes towards high quality food.</p></section>';
   };
 
   views.how = function () {
@@ -677,13 +694,13 @@
     });
     var el = document.getElementById('hublist');
     if (!list.length) {
-      el.innerHTML = '<div class="nohub"><h2>No hub there yet</h2><p>Leave your details and we\'ll tell you when one opens nearby. If you know a group that could host one, we\'d like to hear from them too.</p><div class="actions"><a class="btn" href="#interest">Leave your details</a><a class="btn plain" href="#start">Host a hub</a></div></div>';
+      el.innerHTML = '<div class="nohub"><h2>No hub there yet, but there could be</h2><p>Hubs start where people ask for them. Leave your details and we\'ll let you know as soon as one opens nearby. Or, if you\'d like to start one yourself, we\'d love to hear from you.</p><div class="actions"><a class="btn" href="#interest">Leave your details</a><a class="btn plain" href="#start">Start a hub</a></div></div>';
       return;
     }
     el.innerHTML = '<div class="hubrows"><div class="hubhead"><span>Hub</span><span>Pick up</span><span>Order by</span><span>How to order</span><span></span></div>' + list.map(function (h) {
       return '<a class="hubrow" href="#hub-' + esc(h.id) + '"><span><h3>' + esc(h.name) + '</h3><span class="muted small">' + esc(place(h)) + '</span></span>' +
         '<span><span class="k">Pick up </span>' + esc(h.pickup || '—') + '</span><span><span class="k">Order by </span>' + esc(h.orderBy || '—') + '</span><span class="small">' + howToOrder(h) + '</span>' + status(h) + '</a>';
-    }).join('') + '</div><p class="muted" style="margin-top:20px">Nothing near you? <a href="#interest">Leave your details</a> or <a href="#start">host a hub</a>.</p>';
+    }).join('') + '</div><p class="muted" style="margin-top:20px">Nothing near you? <a href="#interest">Leave your details</a> or <a href="#start">start a hub</a>.</p>';
   }
 
   views.hub = function (id) {
@@ -763,21 +780,39 @@
         '<div><button class="btn go" type="submit" id="m-go">Send message</button></div></form></section>';
   };
 
+  // One sign-up form (the interest action) for: no hub near you (''), starting
+  // a hub ('start'), organic / spray-free ('organic'), flowers ('flowers').
+  // Kept short on purpose: name, email, where; the rest is optional.
+  function interestForm(kind) {
+    var me = store('ft-me') || {};
+    var tick = kind === 'organic' ? 'I could help start an organic hub' : kind === '' ? 'I\'d be keen to help start one' : '';
+    return '<form class="formcol" id="int-form" novalidate>' +
+      '<div class="field"><label for="i-name">Name</label><input id="i-name" type="text" autocomplete="name" value="' + esc(me.name || '') + '"></div>' +
+      '<div class="field"><label for="i-email">Email</label><input id="i-email" type="email" autocomplete="email" value="' + esc(me.email || '') + '"></div>' +
+      '<div class="two"><div class="field"><label for="i-suburb">Suburb or town</label><input id="i-suburb" type="text" autocomplete="address-level2"></div><div class="field"><label for="i-pc">Postcode</label><input id="i-pc" type="text" inputmode="numeric" autocomplete="postal-code"></div></div>' +
+      (kind === 'start' ? '<div class="field"><label for="i-phone">Phone <span class="muted" style="font-weight:400">(optional)</span></label><input id="i-phone" type="tel" autocomplete="tel" value="' + esc(me.phone || '') + '"></div>' +
+        '<div class="field"><label for="i-msg">Anything you\'d like to tell us or ask? <span class="muted" style="font-weight:400">(optional)</span></label><textarea id="i-msg" placeholder="Where you\'d run it, who\'s keen, any questions"></textarea></div>' : '') +
+      (tick ? '<label class="check" for="i-host"><input type="checkbox" id="i-host"' + (/host/.test(location.hash) ? ' checked' : '') + '><span>' + tick + '</span></label>' : '') +
+      '<input class="hp" id="i-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">' +
+      '<p class="form-error" id="i-err" hidden></p>' +
+      '<div><button class="btn ' + (kind === 'organic' ? 'purple' : 'go') + '" type="submit" id="i-go">' + (kind === 'start' ? 'Get in touch' : 'Keep me posted') + '</button></div>' +
+      '<p class="muted small">We\'ll only email you about this. To have your details removed, email info@foodtogether.co.nz.</p></form>';
+  }
+
   views.interest = function () {
-    var host = /host/.test(location.hash);
-    return '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>No hub near you yet?</h1><p>We open hubs where people ask for them. Leave your details and we\'ll email you when one opens nearby.</p><p>Know a church, school, community house or group that could host? <a href="#start">Here\'s how hosting works.</a></p></div>' +
-      '<form class="formcol" id="int-form" novalidate>' +
-        '<div class="field"><label for="i-name">Name</label><input id="i-name" type="text" autocomplete="name"></div>' +
-        '<div class="field"><label for="i-email">Email</label><input id="i-email" type="email" autocomplete="email"></div>' +
-        '<div class="two"><div class="field"><label for="i-suburb">Suburb or town</label><input id="i-suburb" type="text" autocomplete="address-level2"></div><div class="field"><label for="i-pc">Postcode</label><input id="i-pc" type="text" inputmode="numeric" autocomplete="postal-code"></div></div>' +
-        '<label class="check" for="i-host"><input type="checkbox" id="i-host"' + (host ? ' checked' : '') + '><span>I could help run a hub</span></label>' +
-        '<input class="hp" id="i-website" type="text" tabindex="-1" autocomplete="off" aria-hidden="true">' +
-        '<p class="form-error" id="i-err" hidden></p>' +
-        '<div><button class="btn go" type="submit" id="i-go">Send</button></div></form></section>';
+    return '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>Let\'s get a hub near you</h1>' +
+      '<p>Every Foodtogether hub started with a few people asking for one. Tell us where you are and we\'ll let you know as soon as there\'s a hub nearby.</p>' +
+      '<h3 style="margin-top:6px">How a new hub starts</h3><ol class="steps">' +
+        '<li>You and your neighbours leave your details here.</li>' +
+        '<li>When enough people in an area are keen, we find a local group to run a hub, like a community house, church, school or hall.</li>' +
+        '<li>We email you when it opens, and joining takes a minute.</li></ol>' +
+      '<p>Know a group that could run one, or keen to start one yourself? <a href="#start">Here\'s how starting a hub works.</a></p></div>' +
+      interestForm('') + '</section>';
   };
 
   views.start = function () {
-    return '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>Host a hub</h1>' +
+    return '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>Start a hub</h1>' +
+      '<p>Are you interested in starting a hub, or want to hear more about how it works? We\'d love to hear from you! Leave your details or <a href="' + mail('Starting a Foodtogether hub') + '">email us</a> and we\'ll be in touch.</p>' +
       '<p>A hub is a weekly pick-up point run by a local group. It might be a community house, op shop, church, school or hall.</p>' +
       '<img class="photo side" src="photos/church-hall-buckets.webp" width="1000" height="447" loading="lazy" alt="Orders packed into coloured buckets on tables in a church hall">' +
       '<h3 style="margin-top:10px">What it takes</h3><ul class="reqs">' +
@@ -786,11 +821,27 @@
         '<li>A secure, easy-to-reach place for people to collect their orders.</li>' +
         '<li>About 50 people nearby signed up, for about 30 orders a week to start.</li></ul>' +
       '<h3 style="margin-top:10px">Getting started</h3><ul class="reqs">' +
-        '<li>Set-up covers training, equipment and admin, and costs about $1500 on average (sponsorship available). We can also help look for funding.</li>' +
+        '<li>We supply the produce, the training and the admin.</li>' +
+        '<li>Start-up costs (training, equipment and admin) have the option of sponsorship, and we can help look for funding too.</li>' +
         '<li>New hubs run a 6-week trial, and then we look at how it\'s going together.</li>' +
         '<li>A hub breaks even at about 40 orders a week. Beyond that, the profit can go into growing the hub, or into a paid admin or delivery role.</li></ul>' +
-      '<p style="margin-top:10px">Leave your details and we\'ll set up a time to talk it through, or email us.</p>' +
-      '<div class="actions"><a class="btn go" href="#interest-host">I could help run a hub</a><a class="btn plain" href="' + mail('Hosting a Foodtogether hub') + '">Email us</a></div></div></section>';
+      '<p style="margin-top:10px">Rather email? Write to <a href="' + mail('Starting a Foodtogether hub') + '">info@foodtogether.co.nz</a>.</p></div>' +
+      interestForm('start') + '</section>';
+  };
+
+  views.organic = function () {
+    return '<section class="hubtop organic"><div style="display:flex;flex-direction:column;gap:14px"><h1>Organic and spray-free</h1>' +
+      '<p>People have been asking us for organic and spray-free fruit and vege, so we\'re planning an organic and spray-free option for the new year. It would work the same way as our other hubs: order ahead, and pick up from a local hub.</p>' +
+      '<p>Before we start, we want to know where people want it. Leave your details and we\'ll let you know when it\'s ready.</p>' +
+      '<p>Keen to start an organic hub in your area? Tick the box, and we\'ll be in touch for a chat.</p></div>' +
+      interestForm('organic') + '</section>';
+  };
+
+  views.flowers = function () {
+    return '<section class="hubtop"><div style="display:flex;flex-direction:column;gap:14px"><h1>Flowers with your box</h1>' +
+      '<p>We\'re looking at adding fresh New Zealand flowers you can order along with your fruit and vege, bought from the flower auction and delivered to your hub with your box.</p>' +
+      '<p>They\'re not available yet. If you\'d buy them, leave your details and we\'ll let you know when they start.</p></div>' +
+      interestForm('flowers') + '</section>';
   };
 
   views.faq = function () {
@@ -1353,15 +1404,24 @@
       if (ORDER && ORDER.id === arg && Date.now() - ORDER.at < 60000) fill();
       else loadOrder(arg).then(fill).catch(function () {});
     }
-    if (name === 'interest') {
+    if (/^(interest|start|organic|flowers)$/.test(name)) {
+      var kind = name === 'interest' ? '' : name;
       submitTo('int-form', 'i-err', 'i-go', function () {
         var n = val('i-name'), em = val('i-email');
         if (!n) return 'Add your name.';
         if (!EMAIL_RE.test(em)) return 'That email address doesn\'t look right. Check for a typo.';
-        if (!val('i-suburb') && !val('i-pc')) return 'Add your suburb or postcode, so we know where to look.';
-        return { action: 'interest', name: n, email: em, suburb: val('i-suburb'), postcode: val('i-pc'), host: checked('i-host'), website: val('i-website') };
+        if (!val('i-suburb') && !val('i-pc')) return 'Add your suburb or postcode, so we know where you are.';
+        store('ft-me', { name: n, email: em, phone: val('i-phone') || ((store('ft-me') || {}).phone || '') });
+        return { action: 'interest', about: kind, name: n, email: em, suburb: val('i-suburb'), postcode: val('i-pc'), phone: val('i-phone'), message: val('i-msg'),
+          host: kind === 'start' || checked('i-host'), website: val('i-website') };
       }, function () {
-        return doneView('Thanks. We\'ll be in touch.', '<p>We\'ll email you when a hub opens near you.' + (checked('i-host') ? ' Someone from Foodtogether will also get in touch about hosting.' : '') + '</p>', '<a class="btn plain" href="#home">Home</a>');
+        var host = kind === 'start' || checked('i-host');
+        var text = kind === 'organic' ? 'We\'ll let you know when the organic and spray-free option is ready.'
+          : kind === 'flowers' ? 'We\'ll let you know when flowers are available.'
+          : kind === 'start' ? 'Someone from Foodtogether will be in touch soon for a chat.'
+          : 'We\'ll email you as soon as a hub opens near you.';
+        if (host && kind !== 'start') text += ' Someone from Foodtogether will also get in touch about starting a hub.';
+        return doneView('Thanks. We\'ll be in touch.', '<p>' + text + '</p>', '<a class="btn plain" href="#home">Home</a>');
       });
     }
   }
