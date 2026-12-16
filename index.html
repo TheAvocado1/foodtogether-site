@@ -1119,7 +1119,8 @@
       var paid = w.orders.filter(function (o) { return o.paid; }), paidMoney = 0, totals = {};
       paid.forEach(function (o) { paidMoney += o.amount; for (var k in o.boxes) totals[k] = (totals[k] || 0) + o.boxes[k]; });
       var when = 'Orders ' + (w.open ? 'close' : 'closed') + ' ' + esc(w.closes) + '.';
-      return (w.orders.length ? '<p class="summary"><b>' + w.orders.length + '</b> order' + (w.orders.length === 1 ? '' : 's') + '. <b>' + paid.length + '</b> paid (' + money(paidMoney) + '), <b>' + (w.orders.length - paid.length) + '</b> waiting on payment. ' + when + '</p>'
+      return (w.orders.length ? '<div style="display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between"><p class="summary"><b>' + w.orders.length + '</b> order' + (w.orders.length === 1 ? '' : 's') + '. <b>' + paid.length + '</b> paid (' + money(paidMoney) + '), <b>' + (w.orders.length - paid.length) + '</b> waiting on payment. ' + when + '</p>' +
+          '<button class="btn plain sm" type="button" id="week-pdf">Export PDF</button></div><p class="form-error" id="week-pdf-err" hidden></p>'
           : '<p class="summary">No orders yet. ' + when + ' They show here as they come in.</p>') +
         (w.orders.length ? '<div class="tablewrap"><table class="ui"><thead><tr><th>Name</th><th>Payment</th><th>Boxes</th><th>Reference</th><th class="r">Amount</th><th>Phone</th></tr></thead><tbody>' +
           w.orders.map(function (o) { return '<tr><td>' + esc(o.name) + '</td><td>' + (o.paid ? '<span class="paid">Paid</span>' : '<span class="unpaid">Not yet</span>') + '</td><td>' + boxesText(o.boxes) + '</td><td>' + esc(o.reference) + '</td><td class="r">' + money(o.amount) + '</td><td>' + esc(o.phone) + '</td></tr>'; }).join('') +
@@ -1175,6 +1176,51 @@
     }
     return '';
   }
+  // This week's orders as a printable page in a new tab, always light, A4,
+  // nothing cut off: the browser's print dialog saves it as a PDF. Printing
+  // the hub page itself clipped the table (it scrolls sideways on screen) and
+  // kept dark mode. Returns false if the browser blocked the new tab.
+  function exportWeek(d) {
+    var h = d.hub, w = d.week, win = window.open('', '_blank');
+    if (!win) return false;
+    var font = function (fam, wt, file) { return '@font-face{font-family:"' + fam + '";font-weight:' + wt + ';src:url(' + new URL('fonts/' + file, location.href).href + ') format("woff2")}'; };
+    var paid = w.orders.filter(function (o) { return o.paid; }), paidMoney = 0, totals = {};
+    paid.forEach(function (o) { paidMoney += o.amount; for (var k in o.boxes) totals[k] = (totals[k] || 0) + o.boxes[k]; });
+    var today = new Date().toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
+    var boxRows = Object.keys(totals).map(function (k) { return '<tr><td>' + esc(boxName(k)) + '</td><td class="r">' + totals[k] + '</td></tr>'; }).join('');
+    var css = font('Montserrat', 400, 'montserrat-latin.woff2') + font('Montserrat', 600, 'montserrat-latin.woff2') + font('Bitter', 600, 'bitter-latin.woff2') +
+      '@page{size:A4;margin:14mm 12mm}' +
+      'html{color-scheme:light;background:#fff}' +
+      'body{margin:0 auto;max-width:186mm;padding:20px 16px;font:400 10.5pt/1.4 Montserrat,"Segoe UI",system-ui,sans-serif;color:#063a38;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      'h1{font:600 20pt/1.15 Bitter,Georgia,serif;margin:2px 0 4px}h2{font:600 12pt Bitter,Georgia,serif;margin:22px 0 6px}' +
+      '.meta,.note{color:#4f6c68;font-size:9pt;margin:0}.summary{margin:12px 0 14px;font-size:11pt}' +
+      'table{width:100%;border-collapse:collapse;border-top:2px solid #063a38}th,td{text-align:left;vertical-align:top;padding:6px 8px 6px 0;border-bottom:1px solid #cfdbd3}' +
+      'th{font-size:8.5pt;font-weight:600;color:#4f6c68}td.r,th.r{text-align:right;padding-right:18px}td{font-variant-numeric:tabular-nums}' +
+      'tr{break-inside:avoid}thead{display:table-header-group}tfoot td{font-weight:600;border-top:2px solid #063a38;border-bottom:0}' +
+      '.no{color:#ad4f07;font-weight:600}.tick{width:14px;height:14px;border:1.5px solid #063a38;border-radius:2px;display:inline-block}' +
+      'table.boxes{width:auto;min-width:50%}' +
+      '.bar{display:flex;gap:10px;margin-bottom:18px}.bar button{font:600 10pt Montserrat,sans-serif;padding:8px 14px;border:1.5px solid #063a38;border-radius:4px;background:#063a38;color:#fff;cursor:pointer}' +
+      '.bar button.plain{background:#fff;color:#063a38}' +
+      '@media print{.bar{display:none}body{padding:0;max-width:none}}';
+    var html = '<!doctype html><html lang="en-NZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<title>' + esc(h.code + ' orders, ' + today) + '</title><style>' + css + '</style></head><body>' +
+      '<div class="bar"><button type="button" onclick="print()">Print or save as PDF</button><button type="button" class="plain" onclick="close()">Close</button></div>' +
+      '<p class="meta">Foodtogether · ' + esc(h.code) + (h.market ? ' · ' + esc(h.market) : '') + (h.delivery ? ' · delivery ' + esc(h.delivery) : '') + '</p>' +
+      '<h1>' + esc(h.name) + ': this week\'s orders</h1>' +
+      '<p class="meta">Orders ' + (w.open ? 'close' : 'closed') + ' ' + esc(w.closes) + '. Printed ' + esc(today) + '.</p>' +
+      '<p class="summary"><b>' + w.orders.length + '</b> order' + (w.orders.length === 1 ? '' : 's') + ': <b>' + paid.length + '</b> paid (' + money(paidMoney) + '), <b>' + (w.orders.length - paid.length) + '</b> waiting on payment.</p>' +
+      '<table><thead><tr><th>Name</th><th>Paid</th><th>Boxes</th><th>Reference</th><th class="r">Amount</th><th>Phone</th><th>Picked up</th></tr></thead><tbody>' +
+      w.orders.map(function (o) { return '<tr><td>' + esc(o.name) + '</td><td>' + (o.paid ? 'Yes' : '<span class="no">No, don\'t pack</span>') + '</td><td>' + boxesText(o.boxes) + '</td><td>' + esc(o.reference) + '</td><td class="r">' + money(o.amount) + '</td><td>' + esc(o.phone) + '</td><td>' + (o.paid ? '<span class="tick"></span>' : '') + '</td></tr>'; }).join('') +
+      '</tbody><tfoot><tr><td colspan="4">Paid</td><td class="r">' + money(paidMoney) + '</td><td colspan="2"></td></tr></tfoot></table>' +
+      (boxRows ? '<h2>Paid boxes to pack</h2><table class="boxes"><thead><tr><th>Box</th><th class="r">Number</th></tr></thead><tbody>' + boxRows + '</tbody></table>' : '') +
+      '<p class="note" style="margin-top:16px">Only paid orders are bought. We match payments to orders by their reference. Questions: info@foodtogether.co.nz</p>' +
+      '</body></html>';
+    win.document.open(); win.document.write(html); win.document.close();
+    // Print once the fonts are in, so the PDF isn't set in the fallback font.
+    var go = function () { try { win.focus(); win.print(); } catch (e) {} };
+    if (win.document.fonts && win.document.fonts.ready) win.document.fonts.ready.then(function () { setTimeout(go, 150); }); else setTimeout(go, 500);
+    return true;
+  }
   // A photo for Contact us, made at most 1600px on its longest side as a JPEG,
   // so a phone's 10 MB picture goes as a few hundred KB. null: no photo.
   function shrinkPhoto(file) {
@@ -1217,6 +1263,10 @@
     var sel = document.getElementById('a-hub');
     if (sel) sel.addEventListener('change', function () { adminHub = sel.value; adminTab = ''; ADMIN = null; route(); });
     app.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { adminTab = b.getAttribute('data-tab'); route(); }); });
+    var pdf = document.getElementById('week-pdf');
+    if (pdf) pdf.addEventListener('click', function () {
+      if (!exportWeek(ADMIN.data)) showErr('week-pdf-err', 'Your browser blocked the new tab. Allow pop-ups for this site, then try again.');
+    });
     var cf = document.getElementById('ct-form');
     if (cf) {
       cf.addEventListener('submit', function (e) {
