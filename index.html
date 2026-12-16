@@ -1134,7 +1134,8 @@
         who = '<p><b>Who gets what</b></p><table><tr><th>Name</th><th>Paid</th><th>Boxes</th><th>Reference</th><th>Phone</th></tr>' +
           w.orders.map(function (o) { return '<tr><td>' + esc(o.name) + '</td><td>' + (o.paid ? 'Yes' : '<b class="unpaid">No, don\'t pack</b>') + '</td><td>' + boxesText(o.boxes) + '</td><td>' + esc(o.reference) + '</td><td>' + esc(o.phone) + '</td></tr>'; }).join('') + '</table>';
       }
-      return '<p class="note">Approved, so this is final. If we change anything, it changes here too. Key:<span class="key" style="background:var(--row-extras)"></span>moved from another box\'s extras<span class="key" style="background:var(--row-addon)"></span>extra crates</p>' +
+      return '<div style="display:flex;flex-wrap:wrap;gap:4px 16px;align-items:baseline;justify-content:space-between"><p class="note">Approved, so this is final. If we change anything, it changes here too. Key:<span class="key" style="background:var(--row-extras)"></span>moved from another box\'s extras<span class="key" style="background:var(--row-addon)"></span>extra crates</p>' +
+        '<button class="btn plain sm" type="button" id="pack-pdf">Export PDF</button></div><p class="form-error" id="pack-pdf-err" hidden></p>' +
         '<div class="email packwrap">' + d.pack.html + who + '</div>';
     }
     if (adminTab === 'contents') {
@@ -1176,22 +1177,16 @@
     }
     return '';
   }
-  // This week's orders as a printable page in a new tab, always light, A4,
+  // A tab's contents as a printable page in a new tab, always light, on A4,
   // nothing cut off: the browser's print dialog saves it as a PDF. Printing
-  // the hub page itself clipped the table (it scrolls sideways on screen) and
-  // kept dark mode. Returns false if the browser blocked the new tab.
-  function exportWeek(d) {
-    var h = d.hub, w = d.week, win = window.open('', '_blank');
-    if (!win) return false;
+  // the hub page itself clipped the tables (they scroll sideways on screen)
+  // and kept dark mode. win: the tab, opened on the click (see exportTab).
+  function printPage(win, title, body, landscape) {
     var font = function (fam, wt, file) { return '@font-face{font-family:"' + fam + '";font-weight:' + wt + ';src:url(' + new URL('fonts/' + file, location.href).href + ') format("woff2")}'; };
-    var paid = w.orders.filter(function (o) { return o.paid; }), paidMoney = 0, totals = {};
-    paid.forEach(function (o) { paidMoney += o.amount; for (var k in o.boxes) totals[k] = (totals[k] || 0) + o.boxes[k]; });
-    var today = new Date().toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' });
-    var boxRows = Object.keys(totals).map(function (k) { return '<tr><td>' + esc(boxName(k)) + '</td><td class="r">' + totals[k] + '</td></tr>'; }).join('');
     var css = font('Montserrat', 400, 'montserrat-latin.woff2') + font('Montserrat', 600, 'montserrat-latin.woff2') + font('Bitter', 600, 'bitter-latin.woff2') +
-      '@page{size:A4;margin:14mm 12mm}' +
+      '@page{size:A4' + (landscape ? ' landscape' : '') + ';margin:14mm 12mm}' +
       'html{color-scheme:light;background:#fff}' +
-      'body{margin:0 auto;max-width:186mm;padding:20px 16px;font:400 10.5pt/1.4 Montserrat,"Segoe UI",system-ui,sans-serif;color:#063a38;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
+      'body{margin:0 auto;max-width:' + (landscape ? 273 : 186) + 'mm;padding:20px 16px;font:400 10.5pt/1.4 Montserrat,"Segoe UI",system-ui,sans-serif;color:#063a38;-webkit-print-color-adjust:exact;print-color-adjust:exact}' +
       'h1{font:600 20pt/1.15 Bitter,Georgia,serif;margin:2px 0 4px}h2{font:600 12pt Bitter,Georgia,serif;margin:22px 0 6px}' +
       '.meta,.note{color:#4f6c68;font-size:9pt;margin:0}.summary{margin:12px 0 14px;font-size:11pt}' +
       'table{width:100%;border-collapse:collapse;border-top:2px solid #063a38}th,td{text-align:left;vertical-align:top;padding:6px 8px 6px 0;border-bottom:1px solid #cfdbd3}' +
@@ -1199,13 +1194,54 @@
       'tr{break-inside:avoid}thead{display:table-header-group}tfoot td{font-weight:600;border-top:2px solid #063a38;border-bottom:0}' +
       '.no{color:#ad4f07;font-weight:600}.tick{width:14px;height:14px;border:1.5px solid #063a38;border-radius:2px;display:inline-block}' +
       'table.boxes{width:auto;min-width:50%}' +
+      // The packing list is the email's own HTML: plain tables, a <th> row first.
+      '.pack{font-size:9.5pt}.pack p{margin:18px 0 6px;break-after:avoid}.pack th,.pack td{padding:5px 10px 5px 6px}.pack th{border-bottom:2px solid #063a38}' +
+      '.pack tr.x td{background:#d9e2f3}.pack tr.x td:last-child{font-style:italic}.pack tr.a td{background:#fff2cc}' +
+      '.key{display:inline-block;width:11px;height:11px;vertical-align:-1px;margin:0 5px 0 12px}' +
       '.bar{display:flex;gap:10px;margin-bottom:18px}.bar button{font:600 10pt Montserrat,sans-serif;padding:8px 14px;border:1.5px solid #063a38;border-radius:4px;background:#063a38;color:#fff;cursor:pointer}' +
       '.bar button.plain{background:#fff;color:#063a38}' +
       '@media print{.bar{display:none}body{padding:0;max-width:none}}';
-    var html = '<!doctype html><html lang="en-NZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
-      '<title>' + esc(h.code + ' orders, ' + today) + '</title><style>' + css + '</style></head><body>' +
+    win.document.open();
+    win.document.write('<!doctype html><html lang="en-NZ"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">' +
+      '<title>' + esc(title) + '</title><style>' + css + '</style></head><body>' +
       '<div class="bar"><button type="button" onclick="print()">Print or save as PDF</button><button type="button" class="plain" onclick="close()">Close</button></div>' +
-      '<p class="meta">Foodtogether · ' + esc(h.code) + (h.market ? ' · ' + esc(h.market) : '') + (h.delivery ? ' · delivery ' + esc(h.delivery) : '') + '</p>' +
+      body + '</body></html>');
+    win.document.close();
+    // Print once the fonts are in, so the PDF isn't set in the fallback font.
+    var go = function () { try { win.focus(); win.print(); } catch (e) {} };
+    if (win.document.fonts && win.document.fonts.ready) win.document.fonts.ready.then(function () { setTimeout(go, 150); }); else setTimeout(go, 500);
+  }
+  // Export PDF: open the tab at once (a tab opened after waiting on the
+  // network is blocked as a pop-up), load the hub page afresh so the PDF has
+  // the latest orders and packing list, redraw the tab with it, then print.
+  // If the latest can't be loaded, it prints the copy on hand and says when
+  // that copy is from.
+  function exportTab(btnId, make) {
+    var win = window.open('', '_blank');
+    if (!win) { showErr(btnId + '-err', 'Your browser blocked the new tab. Allow pop-ups for this site, then try again.'); return; }
+    win.document.write('<p style="font:14px system-ui,sans-serif;color:#063a38;padding:24px">Loading the latest from your hub page...</p>');
+    var had = ADMIN, hash = (location.hash || '#home').slice(1);
+    var done = function (stale) {
+      var redraw = (location.hash || '#home').slice(1) === hash;
+      if (stale) { ADMIN = had; } else if (redraw) route();
+      var when = stale ? new Date(had.at).toLocaleTimeString('en-NZ', { hour: 'numeric', minute: '2-digit' }) : '';
+      if (!win.closed) make(win, ADMIN.data, stale ? '<p class="no" style="margin:0 0 12px">We couldn\'t load the latest just now, so this is the copy from ' + esc(when) + '.</p>' : '');
+    };
+    loadAdmin().then(function (res) {
+      if (res && res.ok) return done(false);
+      if (res && res.error === 'signin') { win.close(); route(); return; }
+      done(true);
+    }).catch(function () { done(true); });
+  }
+  function printedToday() { return new Date().toLocaleDateString('en-NZ', { weekday: 'short', day: 'numeric', month: 'short', year: 'numeric' }); }
+  function printHead(h) { return '<p class="meta">Foodtogether · ' + esc(h.code) + (h.market ? ' · ' + esc(h.market) : '') + (h.delivery ? ' · delivery ' + esc(h.delivery) : '') + '</p>'; }
+  function exportWeek(win, d, warn) {
+    var h = d.hub, w = d.week, today = printedToday();
+    if (!w || !w.orders.length) return printPage(win, h.code + ' orders', printHead(h) + '<h1>' + esc(h.name) + ': this week\'s orders</h1><p class="summary">No orders yet.</p>');
+    var paid = w.orders.filter(function (o) { return o.paid; }), paidMoney = 0, totals = {};
+    paid.forEach(function (o) { paidMoney += o.amount; for (var k in o.boxes) totals[k] = (totals[k] || 0) + o.boxes[k]; });
+    var boxRows = Object.keys(totals).map(function (k) { return '<tr><td>' + esc(boxName(k)) + '</td><td class="r">' + totals[k] + '</td></tr>'; }).join('');
+    return printPage(win, h.code + ' orders, ' + today, warn + printHead(h) +
       '<h1>' + esc(h.name) + ': this week\'s orders</h1>' +
       '<p class="meta">Orders ' + (w.open ? 'close' : 'closed') + ' ' + esc(w.closes) + '. Printed ' + esc(today) + '.</p>' +
       '<p class="summary"><b>' + w.orders.length + '</b> order' + (w.orders.length === 1 ? '' : 's') + ': <b>' + paid.length + '</b> paid (' + money(paidMoney) + '), <b>' + (w.orders.length - paid.length) + '</b> waiting on payment.</p>' +
@@ -1213,13 +1249,20 @@
       w.orders.map(function (o) { return '<tr><td>' + esc(o.name) + '</td><td>' + (o.paid ? 'Yes' : '<span class="no">No, don\'t pack</span>') + '</td><td>' + boxesText(o.boxes) + '</td><td>' + esc(o.reference) + '</td><td class="r">' + money(o.amount) + '</td><td>' + esc(o.phone) + '</td><td>' + (o.paid ? '<span class="tick"></span>' : '') + '</td></tr>'; }).join('') +
       '</tbody><tfoot><tr><td colspan="4">Paid</td><td class="r">' + money(paidMoney) + '</td><td colspan="2"></td></tr></tfoot></table>' +
       (boxRows ? '<h2>Paid boxes to pack</h2><table class="boxes"><thead><tr><th>Box</th><th class="r">Number</th></tr></thead><tbody>' + boxRows + '</tbody></table>' : '') +
-      '<p class="note" style="margin-top:16px">Only paid orders are bought. We match payments to orders by their reference. Questions: info@foodtogether.co.nz</p>' +
-      '</body></html>';
-    win.document.open(); win.document.write(html); win.document.close();
-    // Print once the fonts are in, so the PDF isn't set in the fallback font.
-    var go = function () { try { win.focus(); win.print(); } catch (e) {} };
-    if (win.document.fonts && win.document.fonts.ready) win.document.fonts.ready.then(function () { setTimeout(go, 150); }); else setTimeout(go, 500);
-    return true;
+      '<p class="note" style="margin-top:16px">Only paid orders are bought. We match payments to orders by their reference. Questions: info@foodtogether.co.nz</p>');
+  }
+  // The packing list as the tab shows it (the email's tables, every column),
+  // landscape so the widest box table fits, plus who gets what.
+  function exportPack(win, d, warn) {
+    var h = d.hub, w = d.week, today = printedToday();
+    if (!d.pack.ready) return printPage(win, h.code + ' packing list', printHead(h) + '<h1>' + esc(h.name) + ': packing list</h1><p class="summary">Not ready yet.</p>');
+    var who = w && w.orders.length ? '<h2>Who gets what</h2><table><thead><tr><th>Name</th><th>Paid</th><th>Boxes</th><th>Reference</th><th>Phone</th><th>Picked up</th></tr></thead><tbody>' +
+      w.orders.map(function (o) { return '<tr><td>' + esc(o.name) + '</td><td>' + (o.paid ? 'Yes' : '<span class="no">No, don\'t pack</span>') + '</td><td>' + boxesText(o.boxes) + '</td><td>' + esc(o.reference) + '</td><td>' + esc(o.phone) + '</td><td>' + (o.paid ? '<span class="tick"></span>' : '') + '</td></tr>'; }).join('') + '</tbody></table>' : '';
+    return printPage(win, h.code + ' packing list, ' + today, warn + printHead(h) +
+      '<h1>' + esc(h.name) + ': packing list</h1>' +
+      '<p class="meta">Approved, so this is final. Printed ' + esc(today) + '. Key:<span class="key" style="background:#d9e2f3"></span>moved from another box\'s extras<span class="key" style="background:#fff2cc"></span>extra crates</p>' +
+      '<div class="pack">' + d.pack.html + '</div>' + who +
+      '<p class="note" style="margin-top:16px">If we change anything, the packing list on your hub page changes too. Questions: info@foodtogether.co.nz</p>', true);
   }
   // A photo for Contact us, made at most 1600px on its longest side as a JPEG,
   // so a phone's 10 MB picture goes as a few hundred KB. null: no photo.
@@ -1263,9 +1306,9 @@
     var sel = document.getElementById('a-hub');
     if (sel) sel.addEventListener('change', function () { adminHub = sel.value; adminTab = ''; ADMIN = null; route(); });
     app.querySelectorAll('[data-tab]').forEach(function (b) { b.addEventListener('click', function () { adminTab = b.getAttribute('data-tab'); route(); }); });
-    var pdf = document.getElementById('week-pdf');
-    if (pdf) pdf.addEventListener('click', function () {
-      if (!exportWeek(ADMIN.data)) showErr('week-pdf-err', 'Your browser blocked the new tab. Allow pop-ups for this site, then try again.');
+    [['week-pdf', exportWeek], ['pack-pdf', exportPack]].forEach(function (p) {
+      var b = document.getElementById(p[0]);
+      if (b) b.addEventListener('click', function () { exportTab(p[0], p[1]); });
     });
     var cf = document.getElementById('ct-form');
     if (cf) {
