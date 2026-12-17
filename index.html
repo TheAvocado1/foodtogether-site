@@ -471,6 +471,41 @@
   .organic .check input { accent-color: var(--organic); }
   .pair > div.organic { box-shadow: inset 0 4px 0 var(--organic); padding-top: 26px; }
   .steps { margin: 0; padding-left: 22px; display: flex; flex-direction: column; gap: 8px; }
+  /* The year in numbers (summer break, Dec 2026): a ruled row, no cards. */
+  .yearnums .nums { margin: 18px 0 0; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); border-top: 2px solid var(--rule-strong); }
+  .yearnums .nums > div { padding: 16px 22px 16px 0; border-bottom: 1px solid var(--rule); }
+  .yearnums .nums > div + div { padding-left: 22px; border-left: 1px solid var(--rule); }
+  .yearnums dt { font-family: var(--display); font-weight: 800; font-size: clamp(1.7rem, 3.4vw, 2.4rem); line-height: 1.1; letter-spacing: -0.01em; }
+  .yearnums dd { margin: 6px 0 0; color: var(--muted); font-size: 0.9375rem; line-height: 1.45; }
+  .yearnums .note { margin-top: 10px; }
+  .yearnums .charts { display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr); gap: 28px 56px; margin-top: 34px; align-items: start; }
+  .yearnums h3 { font-size: 1.25rem; padding-bottom: 8px; border-bottom: 2px solid var(--rule-strong); }
+  .herotop { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 19rem); gap: 24px 56px; align-items: start; }
+  .recruit { border-top: 2px solid var(--fg); padding-top: 14px; margin-top: 14px; }
+  .recruit .say { font-family: var(--display); font-weight: 800; font-size: 1.375rem; line-height: 1.25; margin: 0 0 10px; }
+  .recruit p { margin: 0; }
+  @media (max-width: 860px) { .herotop { grid-template-columns: minmax(0, 1fr); } .recruit { margin-top: 8px; } }
+  .yearnums .sub { font-size: 0.875rem; color: var(--muted); margin: 6px 0 12px; }
+  .produce { display: flex; flex-direction: column; gap: 7px; }
+  .produce div { display: grid; grid-template-columns: 13.5em minmax(0, 1fr); gap: 12px; align-items: center; font-size: 0.9375rem; }
+  .produce i { display: block; height: 16px; border-radius: 2px 8px 8px 2px; }
+  .produce b { font-weight: 600; text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .split { display: flex; height: 34px; border-radius: 4px; overflow: hidden; margin-top: 4px; }
+  .split span { display: flex; align-items: center; padding-inline: 10px; color: #fff; font-weight: 700; font-size: 0.875rem; white-space: nowrap; }
+  .herd { display: flex; flex-wrap: wrap; gap: 8px 10px; color: var(--fg); margin-top: 4px; }
+  .herd svg { width: 64px; height: 46px; display: block; }
+  .big { font-family: var(--display); font-weight: 800; font-size: clamp(1.4rem, 2.6vw, 1.8rem); line-height: 1.15; margin-top: 12px; }
+  @media (max-width: 760px) {
+    .yearnums .charts { grid-template-columns: minmax(0, 1fr); }
+    .produce div { grid-template-columns: 10.5em minmax(0, 1fr); font-size: 0.875rem; gap: 8px; }
+    .herd svg { width: 44px; height: 32px; }
+  }
+  @media (max-width: 760px) {
+    .yearnums .nums { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+    .yearnums .nums > div:nth-child(odd) { padding-left: 0; border-left: 0; }
+  }
+  #news .nums { list-style: none; padding: 0; margin: 0 0 12px; border-top: 1px solid var(--rule); }
+  #news .nums li { padding: 7px 0; border-bottom: 1px solid var(--rule); }
   .packwrap { overflow-x: auto; }
   .packwrap p { margin: 18px 0 6px; }
   .adminbar select { max-width: 100%; }
@@ -501,24 +536,27 @@
 </header>
 
 <div class="notice" role="note">
-  <div class="wrap">Welcome to the new Foodtogether website! <button class="linkish" type="button" id="news-open" aria-haspopup="dialog">More information</button></div>
+  <div class="wrap"><b>We're on our summer break.</b> Thank you for a wonderful 2026! Hubs start again in the new year. <button class="linkish" type="button" id="news-open" aria-haspopup="dialog">More information</button></div>
 </div>
 
-<!-- The announcement behind the notice bar (the same text went to the mailing lists, Kate 9 Dec 2026). -->
+<!-- The notice bar's message: the summer break (Dec 2026). The figures are from
+     Box Builder > End of Year > Year in Numbers (src/35); keep them in step with the
+     home page's "Our 2026 in numbers". -->
 <dialog id="news" aria-labelledby="news-title">
-  <h2 id="news-title" tabindex="-1" autofocus style="outline:none">Our new website</h2>
+  <h2 id="news-title" tabindex="-1" autofocus style="outline:none">Thank you for a great 2026</h2>
   <p>Kia ora,</p>
-  <p>Foodtogether has a new website for finding and joining a hub! You can find it at the same url: foodtogether.co.nz. We've made this change to keep costs down by removing the cuts that Shopify takes from every order, which allows us to up the target costs on the boxes and add more fruits and vegetables.</p>
-  <p>You can find your hub, join its mailing list, and order your normal boxes starting with the orders that will be delivered next week.</p>
-  <p>The ordering process should remain largely the same, apart from the payments. To order a box:</p>
-  <ol>
-    <li>Choose your boxes on your hub's page before the cut-off.</li>
-    <li>Pay by internet banking, using the reference you're given. It stays your reference every week.</li>
-    <li>Collect your box on pick-up day at the normal time and place.</li>
-  </ol>
-  <p>You don't need an account or password: you order with your email address. We only buy boxes that are paid for by the cut-off, so please pay before then. To change an order, order again with the same email before the cut-off.</p>
-  <p>If you have any questions or something isn't working please email <a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a>.</p>
-  <p>Thanks,<br>Foodtogether</p>
+  <p>Foodtogether is taking a summer break. The last boxes of the year went out this week, and we'll be back in the new year.</p>
+  <p>Each hub has its own start date: find your hub to see when it's back. You can still join a hub over the break, and we'll let you know when ordering opens.</p>
+  <p>It's been a big year. Together, our hubs packed:</p>
+  <ul class="nums">
+    <li><b>17,282 boxes</b> of fruit and vege</li>
+    <li><b>76.9 tonnes</b> of fresh produce: as heavy as 13 elephants</li>
+    <li><b>961,253 serves</b> of fruit and vege</li>
+  </ul>
+  <p>A huge thank you to every hub coordinator and volunteer who ordered, unpacked, packed and handed out boxes week after week, and to everyone who ordered one.</p>
+  <p>We are looking for more people keen to start or join hubs in 2027! Please <a href="#interest-host" id="news-interest">leave your details</a> if you are interested.</p>
+  <p>Questions over the break? Email <a href="mailto:info@foodtogether.co.nz">info@foodtogether.co.nz</a>.</p>
+  <p>Meri Kirihimete, and see you in 2027!<br>Foodtogether</p>
   <div class="actions"><a class="btn go" href="#hubs" id="news-hubs">Find your hub</a><button class="btn plain" type="button" id="news-close">Close</button></div>
 </dialog>
 
@@ -647,14 +685,64 @@
   // ---------- views ----------
   var views = {};
 
+  // Summer break (Dec 2026): the year's figures, from Box Builder > End of Year >
+  // Year in Numbers (src/35). Rounded, and the estimates say "about". Keep them in
+  // step with the notice's dialog (#news). Take this out when the new season starts.
+  function yearNumbers() {
+    var n = [['17,282', 'boxes of fruit and vege, packed by hub volunteers'],
+             ['76.9 tonnes', 'of fresh produce, bought straight from the wholesale market'],
+             ['961,253', 'serves of fruit and vege'],
+             ['16 hubs', 'from Auckland to Gore, over 38 weeks of deliveries']];
+    // kg by produce from the hubs' market invoices since July (Year in Numbers tab).
+    // Only the bars show: the weights cover July on, not the year (Kate, 17 Dec 2026).
+    var produce = [['Bananas', 10231, '#e9b913'], ['Cauliflower and broccoli', 7546, '#5f8f34'], ['Oranges and mandarins', 6179, '#f08a1c'],
+                   ['Apples', 5946, '#c8372d'], ['Potatoes and kūmara', 5000, '#a9824f'], ['Carrots', 4774, '#ec7a12'],
+                   ['Lettuce and greens', 4644, '#8cbf4a'], ['Cabbage', 2840, '#7da352'], ['Onions and leeks', 2504, '#b9925d'],
+                   ['Everything else', 4816, '#8a9a88']];
+    var fruit = 24424, vege = 30055, elephants = 12.8;
+    var max = produce[0][1], fp = Math.round(fruit / (fruit + vege) * 100);
+    var bars = produce.map(function (p) {
+      return '<div><span>' + p[0] + '</span><i style="width:' + (p[1] / max * 100).toFixed(1) + '%;background:' + p[2] + '"></i></div>';
+    }).join('');
+    var herd = '';
+    for (var e = 0; e < Math.ceil(elephants); e++) {
+      var part = Math.min(1, elephants - e);
+      herd += '<svg viewBox="0 0 64 46" aria-hidden="true"><defs><clipPath id="el' + e + '"><rect width="' + (64 * part).toFixed(1) + '" height="46"/></clipPath></defs>' +
+        '<g clip-path="url(#el' + e + ')" fill="currentColor"><use href="#elephant"/></g></svg>';
+    }
+    return '<section class="block yearnums"><h2>Our 2026 in numbers</h2>' +
+      '<p style="margin-top:12px">Thank you to every coordinator, volunteer and member who made it happen. We\'re on a summer break now, and back in the new year.</p>' +
+      '<dl class="nums">' + n.map(function (x) { return '<div><dt>' + x[0] + '</dt><dd>' + x[1] + '</dd></div>'; }).join('') + '</dl>' +
+      '<svg width="0" height="0" style="position:absolute" aria-hidden="true"><defs><g id="elephant">' +
+        '<path d="M10 22C10 12 19 8 30 8C38 8 42 9 45 10C48 6 52 5 55 7C60 10 61 16 59 21C58 24 58 28 60 33C61 36 62 39 61 41C60 43 57 43 57 41C57 38 56 35 53 31L52 30L52 42C52 44 46 44 46 42L46 33C42 34 36 34 32 33L32 42C32 44 26 44 26 42L26 33C22 32 19 31 17 30L17 42C17 44 11 44 11 42L11 30C10 28 10 25 10 22Z"/>' +
+        '<path d="M9 18C5 20 4 24 5 28" stroke="currentColor" stroke-width="2" stroke-linecap="round" fill="none"/>' +
+        '<path d="M44 12C38 12 36 18 37 23C38 27 42 29 46 28C49 24 49 15 44 12Z" fill="none" stroke="var(--bg)" stroke-width="1.4" stroke-linejoin="round"/>' +
+        '<circle cx="53" cy="15" r="1.3" fill="var(--bg)"/>' +
+        '<path d="M56 25C58 26 60 26 61 25" stroke="var(--bg)" stroke-width="1.2" fill="none" stroke-linecap="round"/></g></defs></svg>' +
+      '<div class="charts">' +
+        '<div><h3>What went in the boxes</h3><div class="produce" style="margin-top:16px">' + bars + '</div></div>' +
+        '<div><h3>As heavy as ' + Math.round(elephants) + ' elephants</h3><p class="sub">At about 6 tonnes an elephant</p>' +
+          '<div class="herd" role="img" aria-label="' + elephants + ' elephants">' + herd + '</div>' +
+          '<p class="big">' + fp + '% fruit, ' + (100 - fp) + '% vege</p>' +
+          '<div class="split" role="img" aria-label="' + fp + '% fruit, ' + (100 - fp) + '% vege by weight"><span style="width:' + fp + '%;background:#d9731a">Fruit</span><span style="width:' + (100 - fp) + '%;background:#4f8a2e">Vege</span></div>' +
+          '</div>' +
+      '</div>' +
+      '</section>';
+  }
+
   views.home = function () {
     return '' +
     '<section class="hero">' +
+      '<div class="herotop"><div>' +
       '<h1>Fresh fruit and vege boxes, picked up down the road.</h1>' +
       '<p class="lead">Foodtogether hubs are run by local groups in community houses, op shops, churches, schools and halls. The produce comes from the wholesale market, the hub\'s volunteers pack the boxes, and you collect yours on pick-up day.</p>' +
-      '<form class="search" id="home-search" role="search"><label for="home-q" class="hp">Suburb, town or postcode</label><input id="home-q" type="search" placeholder="Your suburb, town or postcode"><button class="btn go" type="submit">Find a hub</button></form>' +
+      '<form class="search" id="home-search" role="search"><label for="home-q" class="hp">Suburb, town or postcode</label><input id="home-q" type="search" placeholder="Your suburb, town or postcode"><button class="btn go" type="submit">Find a hub</button></form></div>' +
+      // The summer break's call for new hubs (Kate, 17 Dec 2026); the same line is in the More information dialog.
+      '<aside class="recruit"><p class="say">We are looking for more people keen to start or join hubs in 2027!</p>' +
+      '<p>Please <a href="#interest-host">leave your details</a> if you are interested.</p></aside></div>' +
       '<img class="photo wide" src="photos/hall-volunteer.webp" width="1400" height="933" alt="A volunteer in an Ask Me vest carries a leek past crates of produce in a community hall">' +
     '</section>' +
+    yearNumbers() +
     '<section class="block howcols"><div><h2>How a week works</h2>' + howSteps() + '</div>' +
       '<img class="photo side" src="photos/packed-buckets.webp" width="800" height="360" loading="lazy" alt="Orders packed in buckets, with bananas and celery, ready for pick-up"></section>' +
     '<section class="pair block">' +
@@ -1415,6 +1503,7 @@
     open.addEventListener('click', function () { d.showModal(); d.scrollTop = 0; document.getElementById('news-title').focus(); });
     document.getElementById('news-close').addEventListener('click', function () { d.close(); });
     document.getElementById('news-hubs').addEventListener('click', function () { d.close(); });
+    document.getElementById('news-interest').addEventListener('click', function () { d.close(); });
     // Only a click OUTSIDE the box (on the dimmed page): its padding is the dialog too.
     d.addEventListener('click', function (e) {
       if (e.target !== d) return;
