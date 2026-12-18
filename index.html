@@ -1010,6 +1010,14 @@
   views.orderpick = function () {
     if (!DATA) return loadingView('hubs');
     var mine = hubById(store('ft-hub') || ''), online = DATA.hubs.filter(function (h) { return h.orderUrl; });
+    // No hub open and some on a break (the summer break): say so, not "no hub
+    // takes orders on this site", which read as if ordering had gone for good.
+    var resting = DATA.hubs.filter(function (h) { return h.status === 'break'; });
+    if (!online.length && resting.length) {
+      return '<section style="max-width:900px"><h1>Order your box</h1>' +
+        '<p style="margin-top:16px"><b>We\'re on our summer break</b>, so no hub is taking orders right now. Each hub has its own start date in the new year: find your hub to see when it\'s back. We\'ll email members before ordering opens again.</p>' +
+        '<div class="actions" style="margin-top:18px">' + (mine ? '<a class="btn go" href="#hub-' + esc(mine.id) + '">' + esc(mine.name) + '</a>' : '') + '<a class="btn plain" href="#hubs">See all hubs</a></div></section>';
+    }
     return '<section style="max-width:900px"><h1>Order your box</h1>' +
       (mine && mine.orderUrl ? '<div class="actions" style="margin-top:18px"><a class="btn go" href="#order-' + esc(mine.id) + '">Order from ' + esc(mine.name) + '</a></div><p class="muted small" style="margin-top:8px">Not your hub any more? Choose another below.</p>' : '') +
       '<p style="margin-top:16px">Choose your hub. You don\'t need an account: you order with your email address, then pay by bank transfer with the reference we give you. Only paid orders are bought.</p>' +
